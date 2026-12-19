@@ -10,10 +10,15 @@ import * as apiSpy from 'api-spy'
 import usersRouter from './routes/users.js'
 import debuggerRouter from './routes/debugger.js'
 import scenariosRouter from './routes/scenarios.js'
+import llmRouter from './routes/llm.js'
+import { DEMO_PRICING } from './fakes/llmClients.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 export function createApp () {
+  // Example prices so LLM calls without a provider-reported cost still
+  // show one. Payload capture is on by default.
+  apiSpy.init({ llm: { pricing: DEMO_PRICING } })
   const app = express()
   app.use(express.json())
   // The SDK middleware MUST be mounted before any route that calls
@@ -22,6 +27,7 @@ export function createApp () {
   app.use('/api/v1/users', usersRouter)
   app.use('/api/v1/apiDebugger', debuggerRouter)
   app.use('/api/v1/scenarios', scenariosRouter)
+  app.use('/api/v1/llm', llmRouter)
 
   // Error handler — surfaces route-level errors as JSON. The api-spy
   // middleware has already recorded the request as status=error and

@@ -419,3 +419,48 @@ test('track(): called outside run() still records but parentQueryId is null and 
   const result = await track('orphan', async () => 'ok')
   assert.equal(result, 'ok')
 })
+test('track(): parallel siblings do not nest under each other; children nest under their own call', async () => {
+  const { run, track, start, end } = await import('../../src/index.js')
+  let ctxRef
+  await run(async () => {
+    ctxRef = (await import('../../src/context.js'))._activeContext()
+    await track('outer', async () => {
+      await Promise.all([
+        track('a', async () => {
+          await sleep(5)
+          const id = start('a.bracket') // bracket query inside branch a
+          await sleep(20)
+          end(id)
+        }),
+        track('b', async () => {
+          await sleep(10)
+          await track('b.child', async () => { await sleep(5) })
+        })
+      ])
+    })
+    await track('after', async () => {})
+  })
+  const byName = Object.fromEntries(ctxRef.queries.map((q) => [q.name, q]))
+  assert.equal(byName.outer.parentQueryId, null)
+  assert.equal(byName.a.parentQueryId, byName.outer.id)
+  assert.equal(byName.b.parentQueryId, byName.outer.id, 'b is a sibling of a, not its child')
+  assert.equal(byName['a.bracket'].parentQueryId, byName.a.id)
+  assert.equal(byName['b.child'].parentQueryId, byName.b.id, 'open bracket in branch a is not b.child\'s parent')
+  assert.equal(byName.after.parentQueryId, null)
+})
+
+test('track(): a bracket query is still the parent of track() calls started inside it', async () => {
+  const { run, track, start, end } = await import('../../src/index.js')
+  let ctxRef
+  await run(async () => {
+    ctxRef = (await import('../../src/context.js'))._activeContext()
+    await track('outer', async () => {
+      const id = start('bracket')
+      await track('inner', async () => {})
+      end(id)
+    })
+  })
+  const byName = Object.fromEntries(ctxRef.queries.map((q) => [q.name, q]))
+  assert.equal(byName.bracket.parentQueryId, byName.outer.id)
+  assert.equal(byName.inner.parentQueryId, byName.bracket.id)
+})

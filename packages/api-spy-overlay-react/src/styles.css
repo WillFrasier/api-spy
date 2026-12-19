@@ -197,3 +197,46 @@
 .api-spy-gantt__bar-right { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .api-spy-gantt__bar-summary { color: rgba(255, 255, 255, 0.85); font-size: 10px; }
 .api-spy-gantt__duration { opacity: 0.85; }
+
+/* ---------- LLM calls (specs/004-llm-calls) ---------- */
+
+.api-spy-gantt__bar { cursor: pointer; }
+.api-spy-gantt__bar--llm { background: linear-gradient(180deg, #8b5cf6 0%, #6d28d9 100%); }
+.api-spy-gantt__bar--selected { outline: 2px solid #f9fafb; outline-offset: 1px; z-index: 1; }
+.api-spy-gantt__bar:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+
+.api-spy-request__cost { color: #c4b5fd; font-size: 11px; }
+.api-spy-panel__detail-llm { color: #c4b5fd; font-size: 11px; margin-left: auto; }
+.api-spy-panel__hint { color: #6b7280; font-size: 11px; font-style: italic; margin-top: 8px; }
+
+.api-spy-detail {
+  margin-top: 12px;
+  border: 1px solid #1f2937;
+  border-radius: 6px;
+  background: #0a0f1f;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+.api-spy-detail__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.api-spy-detail__name { color: #93c5fd; font-weight: 600; }
+.api-spy-detail__close { background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 16px; line-height: 1; }
+.api-spy-detail__grid { display: grid; grid-template-columns: 80px 1fr; gap: 4px 10px; margin: 0; }
+.api-spy-detail__label { color: #6b7280; }
+.api-spy-detail__value { margin: 0; color: #e5e7eb; overflow-wrap: anywhere; }
+.api-spy-detail__status--ok { color: #34d399; }
+.api-spy-detail__status--error { color: #f87171; }
+.api-spy-detail__status--incomplete { color: #fbbf24; }
+.api-spy-detail__error { color: #f87171; }
+.api-spy-detail__payload { margin-top: 8px; }
+.api-spy-detail__payload summary { cursor: pointer; color: #9ca3af; }
+.api-spy-detail__payload pre {
+  margin: 6px 0 0;
+  max-height: 240px;
+  overflow: auto;
+  background: #050816;
+  border-radius: 4px;
+  padding: 8px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

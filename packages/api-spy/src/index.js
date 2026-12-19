@@ -6,6 +6,7 @@
 import { createInMemoryStore } from './store.js'
 import { _activeContext } from './context.js'
 import { setOnQuery, _reset as _resetOnQueryForTests } from './onQuery.js'
+import { setLLMOptions } from './llm.js'
 
 export { run, getRequestId, _activeContext } from './context.js'
 export { track } from './track.js'
@@ -15,6 +16,8 @@ export { createInMemoryStore } from './store.js'
 // startRequest/endRequest as an alternative to run(fn). See
 // packages/api-spy/src/bracket.js for the contract.
 export { start, end, startRequest, endRequest } from './bracket.js'
+// First-class LLM calls — see specs/004-llm-calls/spec.md.
+export { trackLLM, wrapLLM, normalizeUsage, _resetLLMOptions } from './llm.js'
 
 /** @type {import('./store.js').Store} */
 let _store = createInMemoryStore()
@@ -22,7 +25,8 @@ let _store = createInMemoryStore()
 /**
  * Initialize the SDK. Currently configures the storage adapter.
  *
- * @param {{ store?: import('./store.js').Store }} [opts]
+ * @param {{ store?: import('./store.js').Store, onQuery?: Function,
+ *   llm?: { capturePayloads?: boolean, maxPayloadBytes?: number, pricing?: Record<string, object> } }} [opts]
  */
 export function init (opts = {}) {
   if (opts.store) {
@@ -30,6 +34,9 @@ export function init (opts = {}) {
   }
   if (opts.onQuery !== undefined) {
     setOnQuery(opts.onQuery)
+  }
+  if (opts.llm) {
+    setLLMOptions(opts.llm)
   }
   // Spec §FR-012: a single [api-spy] log line on init confirming store type.
   // (intentionally without requestId — init happens before any request.)

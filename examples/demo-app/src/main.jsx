@@ -18,7 +18,19 @@ const SECTIONS = [
     ]
   },
   {
-    heading: 'LLM',
+    heading: 'LLM calls (wrapLLM / trackLLM) — click a purple bar for details',
+    scenarios: [
+      { url: '/api/v1/llm/providers', label: '/llm/providers — Anthropic + OpenAI + OpenRouter in parallel' },
+      { url: '/api/v1/llm/cache', label: '/llm/cache — prompt cache write, then read' },
+      { url: '/api/v1/llm/stream', label: '/llm/stream — streamed Anthropic + OpenAI' },
+      { url: '/api/v1/llm/agent', label: '/llm/agent — plan → tools → answer (nested)' },
+      { url: '/api/v1/llm/rate-limit', label: '/llm/rate-limit — 429, then retry succeeds' },
+      { url: '/api/v1/llm/error', label: '/llm/error — OpenAI 500, request fails' },
+      { url: '/api/v1/llm/manual', label: '/llm/manual — custom setup via trackLLM' }
+    ]
+  },
+  {
+    heading: 'LLM (older metadata convention)',
     scenarios: [
       { url: '/api/v1/scenarios/llm-fanout', label: '/llm-fanout — 3 models in parallel (mini / gpt-4o / haiku)' },
       { url: '/api/v1/scenarios/llm-chain', label: '/llm-chain — 3 LLM calls in series (agent pattern)' },
