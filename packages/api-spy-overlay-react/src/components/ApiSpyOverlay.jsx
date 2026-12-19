@@ -2,16 +2,20 @@
 // Spec: specs/003-overlay/spec.md §FR-008, §US1, §US2.
 import React, { useState } from 'react'
 import { useApiSpyWebSocket } from '../hooks/useApiSpyWebSocket.js'
+import { useApiSpyPolling } from '../hooks/useApiSpyPolling.js'
 import { Gliph } from './Gliph.jsx'
 import { Panel } from './Panel.jsx'
 import '../styles.css'
 
 /**
- * @param {{ position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left', maxRequests?: number, path?: string }} props
+ * @param {{ position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left', maxRequests?: number, path?: string, pollUrl?: string, pollIntervalMs?: number }} props
+ * With `pollUrl` the overlay polls that JSON endpoint instead of opening a WebSocket.
  */
-export function ApiSpyOverlay ({ position = 'bottom-right', maxRequests = 50, path } = {}) {
+export function ApiSpyOverlay ({ position = 'bottom-right', maxRequests = 50, path, pollUrl, pollIntervalMs } = {}) {
   const [isOpen, setIsOpen] = useState(false)
-  const { requests } = useApiSpyWebSocket({ path, maxRequests })
+  const ws = useApiSpyWebSocket({ path, maxRequests, disabled: !!pollUrl })
+  const polled = useApiSpyPolling({ url: pollUrl, intervalMs: pollIntervalMs, maxRequests })
+  const requests = pollUrl ? polled.requests : ws.requests
   const count = requests.length
   const errorCount = requests.reduce(
     (n, r) => n + (r && r.status === 'error' ? 1 : 0),

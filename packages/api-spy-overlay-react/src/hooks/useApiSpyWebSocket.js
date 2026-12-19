@@ -12,16 +12,19 @@ import { useEffect, useReducer, useRef } from 'react'
 const DEFAULT_PATH = '/api/v1/apiSpyControl'
 
 /**
- * @param {{ path?: string, maxRequests?: number }} [opts]
+ * @param {{ path?: string, maxRequests?: number, disabled?: boolean }} [opts]
+ *   `disabled` skips the WebSocket (used when the overlay polls instead).
  */
 export function useApiSpyWebSocket (opts = {}) {
   const path = opts.path || DEFAULT_PATH
   const maxRequests = opts.maxRequests || 50
+  const disabled = !!opts.disabled
   const [state, dispatch] = useReducer(reducer, { requests: new Map(), order: [] })
   const wsRef = useRef(null)
   const reconnectAttemptsRef = useRef(0)
 
   useEffect(() => {
+    if (disabled) return undefined
     let cancelled = false
 
     function connect () {
@@ -58,7 +61,7 @@ export function useApiSpyWebSocket (opts = {}) {
         wsRef.current.close()
       }
     }
-  }, [path])
+  }, [path, disabled])
 
   return {
     requests: Array.from(state.requests.values()).sort((a, b) => b.startedAt - a.startedAt).slice(0, maxRequests),
