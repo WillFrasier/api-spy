@@ -13,12 +13,87 @@
 // - `finalizeQuery(query, status, err, startTimeMs)` sets endTime /
 //   duration / error and notifies the onQuery hook. Safe to call
 //   outside a request context (ctx may be null).
+// - Parent rule. `track()` / `trackLLM()` run their callback inside an
+//   AsyncLocalStorage scope (`runInQuery`), so each async chain knows
+//   its own enclosing query and parallel siblings do not nest under
+//   each other. The bracket API (`start()` / `end()`) has no callback,
+//   so it uses the open-queries stack. Parent = the newest open bracket
+//   query inside the current scope, else the scope's query, else null.
 // - `popOpen(ctx, queryId)` is the matching stack pop for newQuery.
 //   It is a no-op if ctx is null or the id is not on the top of the
 //   stack — bracket-API end(id) may legitimately pop an inner id when
 //   the outer call has not yet finished.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { getOnQuery } from './onQuery.js'
+
+/** @type {AsyncLocalStorage<{ ctx: object, id: string }>} */
+const queryScope = new AsyncLocalStorage()
+
+/** Per request: ids of queries whose children are found through queryScope. */
+const scopedIds = new WeakMap()
+
+function isScoped (ctx, id) {
+  const set = scopedIds.get(ctx)
+  return !!set && set.has(id)
+}
+
+/**
+ * Mark a query as scoped: its children find it through queryScope, so
+ * the stack lookup in newQuery skips it.
+ *
+ * @param {import('./context.js').RequestContext|null} ctx
+ * @param {string} queryId
+ */
+export function markScoped (ctx, queryId) {
+  if (!ctx) return
+  let set = scopedIds.get(ctx)
+  if (!set) { set = new Set(); scopedIds.set(ctx, set) }
+  set.add(queryId)
+}
+
+/**
+ * Run `fn` with `queryId` as the enclosing query of everything it
+ * starts, across awaits, timers and parallel branches.
+ *
+ * @template T
+ * @param {import('./context.js').RequestContext|null} ctx
+ * @param {string} queryId
+ * @param {() => T} fn
+ * @returns {T}
+ */
+export function runInQuery (ctx, queryId, fn) {
+  if (!ctx) return fn()
+  markScoped(ctx, queryId)
+  return queryScope.run({ ctx, id: queryId }, fn)
+}
+
+/** True when query `id` is `ancestorId` or sits below it. */
+function isWithin (ctx, id, ancestorId) {
+  const byId = new Map(ctx.queries.map((q) => [q.id, q]))
+  for (let cur = id, n = 0; cur && n <= ctx.queries.length; n++) {
+    if (cur === ancestorId) return true
+    const q = byId.get(cur)
+    cur = q ? q.parentQueryId : null
+  }
+  return false
+}
+
+/**
+ * @param {import('./context.js').RequestContext} ctx
+ * @returns {string|null}
+ */
+function resolveParent (ctx) {
+  const scope = queryScope.getStore()
+  const scopeId = scope && scope.ctx === ctx ? scope.id : null
+  for (let i = ctx.openQueries.length - 1; i >= 0; i--) {
+    const id = ctx.openQueries[i]
+    if (isScoped(ctx, id)) continue
+    if (scopeId === null || isWithin(ctx, id, scopeId)) return id
+    break
+  }
+  return scopeId
+}
 
 /**
  * @typedef {Object} Query
@@ -31,6 +106,7 @@ import { getOnQuery } from './onQuery.js'
  * @property {('ok'|'error'|'incomplete')} status
  * @property {{name:string,message:string,stack:string}|null} error
  * @property {Record<string, unknown>|null} metadata
+ * @property {object} [llm]   present on LLM calls — see llm.js
  */
 
 /**
@@ -43,12 +119,9 @@ export function newQuery (ctx, name, opts = {}) {
   const queryId = randomUUID()
   const startTimeMs = Date.now()
 
-  // parentQueryId is the most recent OPEN (unfinished) query on the
-  // stack — same rule as track(). When ctx is null we record a
-  // standalone query with no parent (matches track()'s orphan behavior).
-  const parentQueryId = ctx && ctx.openQueries.length > 0
-    ? ctx.openQueries[ctx.openQueries.length - 1]
-    : null
+  // See the parent rule at the top of this file. When ctx is null we
+  // record a standalone query with no parent (track()'s orphan behavior).
+  const parentQueryId = ctx ? resolveParent(ctx) : null
 
   /** @type {Query} */
   const query = {

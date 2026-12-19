@@ -5,14 +5,15 @@
 // Design notes:
 // - We always create a query entry BEFORE running fn() (so an error in fn
 //   still leaves a record).
-// - parentQueryId is the id of the most recent open (unfinished) query on
-//   the stack. If none, parentQueryId is null.
+// - fn runs inside this query's async scope (runInQuery), so queries it
+//   starts get this one as parent, and parallel track() calls stay
+//   siblings. See the parent rule in queries.js.
 // - When track() is called outside a run() context, we still record a
 //   standalone query (no parent, no request id) — the call does not throw.
 //   This matches the FR-001 public surface: track() is usable standalone.
 // - Shared with the bracket API (`start()` / `end()`) through queries.js.
 import { _activeContext } from './context.js'
-import { newQuery, finalizeQuery, popOpen } from './queries.js'
+import { newQuery, finalizeQuery, popOpen, runInQuery } from './queries.js'
 
 /**
  * @template T
@@ -35,7 +36,7 @@ export async function track (name, fn, opts = {}) {
   const { query, startTimeMs } = newQuery(ctx, name, opts)
 
   try {
-    const result = await fn()
+    const result = await runInQuery(ctx, query.id, fn)
     // Allow the caller to merge post-call metadata (e.g. LLM tokens/cost).
     if (opts && typeof opts.onResult === 'function') {
       try {

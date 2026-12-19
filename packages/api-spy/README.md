@@ -77,7 +77,37 @@ and may change between minor versions.
 | `track(name, fn, { metadata? })` | Wrap `fn` in a recorded `Query`. Resolves to `fn`'s return value. Records `name`, ISO start/end times, wall-clock `durationInMilliseconds`, `status` (`'ok' \| 'error'`), `error` (name/message/stack when status is `'error'`), and optional `metadata`. If `fn` throws, the error is captured on the query and re-thrown to the caller. |
 | `expressMiddleware()` | Express middleware: opens a request context, sets `X-ApiSpy-RequestId` on the response, waits for `'finish'` or `'close'`, then saves the assembled record. Handler errors propagate to `next(err)` unchanged. |
 | `createInMemoryStore({ capacity? })` | Build a new LRU-capped in-memory store. Default capacity `1000`. Each call returns a fresh store. |
-| `init({ store? })` | Swap the global store. Call once at boot if you want a different capacity or a custom store. Idempotent. |
+| `init({ store?, llm? })` | Swap the global store and/or set LLM options (`{ capturePayloads, maxPayloadBytes, pricing }`). Call once at boot. Idempotent. |
+| `wrapLLM(client, { provider? })` | Patch an Anthropic or OpenAI-compatible SDK client so every `messages.create` / `chat.completions.create` call is recorded as an LLM query. Returns the same client. |
+| `trackLLM(name, fn, { provider, model, request? })` | Like `track()`, for LLM calls you make without an SDK client. Reads usage, model and finish reason from the Anthropic- or OpenAI-shaped result. |
+
+### LLM calls
+
+```js
+import Anthropic from '@anthropic-ai/sdk'
+import OpenAI from 'openai'
+import * as apiSpy from 'api-spy'
+
+apiSpy.init({
+  llm: {
+    // USD per 1M tokens. Used when the provider doesn't report cost
+    // (OpenRouter's usage.cost always wins).
+    pricing: { 'claude-haiku-4-5': { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 } },
+    capturePayloads: true // default; false drops request/response bodies
+  }
+})
+
+const anthropic = apiSpy.wrapLLM(new Anthropic())
+const openrouter = apiSpy.wrapLLM(new OpenAI({ baseURL: 'https://openrouter.ai/api/v1' }))
+```
+
+Each call becomes a query named `llm.<provider>.<model>` with an `llm`
+field: provider, model, stream, finishReason, tokens
+(`input` / `output` / `cacheRead` / `cacheWrite`, with `input` excluding
+cached tokens for every provider), `costUsd` + `costSource`
+(`provider` / `pricing`), `httpStatus` on errors, and the captured
+`request` / `response` (truncated past `maxPayloadBytes`, 32 KB default).
+Streams are recorded when fully read. Spec: `specs/004-llm-calls/spec.md`.
 
 ### Custom stores
 

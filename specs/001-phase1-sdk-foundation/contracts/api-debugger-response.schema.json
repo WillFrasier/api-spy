@@ -33,6 +33,95 @@
     }
   },
   "$defs": {
+    "llm": {
+      "description": "Present only on LLM calls (specs/004-llm-calls FR-001).",
+      "type": "object",
+      "required": [
+        "provider",
+        "model",
+        "stream",
+        "tokens",
+        "costUsd"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stream": {
+          "type": "boolean"
+        },
+        "finishReason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokens": {
+          "type": "object",
+          "required": [
+            "input",
+            "output",
+            "cacheRead",
+            "cacheWrite"
+          ],
+          "properties": {
+            "input": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "output": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "cacheRead": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "cacheWrite": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "costUsd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "costSource": {
+          "enum": [
+            "provider",
+            "pricing",
+            null
+          ]
+        },
+        "httpStatus": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "request": {},
+        "response": {}
+      },
+      "additionalProperties": false
+    },
     "query": {
       "type": "object",
       "additionalProperties": false,
@@ -72,7 +161,8 @@
             { "type": "null" },
             { "type": "object" }
           ]
-        }
+        },
+        "llm": { "$ref": "#/$defs/llm" }
       }
     },
     "error": {
