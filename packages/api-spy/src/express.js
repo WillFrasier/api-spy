@@ -12,13 +12,12 @@
 //   4. Capture handler errors via a one-shot error listener on res.
 //      Express propagates them to the user's error-handling chain; we
 //      just record the fact on the request context.
-//   5. On settle, finalize the Request record (status / duration / error)
-//      and save it to the configured store.
+//   5. On settle, finalizeRequest() sets the Request record's status,
+//      duration and error, saves it and notifies live subscribers.
 
 import { randomUUID } from 'node:crypto'
 import { run, _activeContext } from './context.js'
-import { _store } from './index.js'
-import { emitRequestComplete } from './wsHandler.js'
+import { finalizeRequest } from './request.js'
 
 const HEADER_NAME = 'X-ApiSpy-RequestId'
 
@@ -52,54 +51,7 @@ export function express () {
 
       const ctx = _activeContext()
       if (!ctx) return
-      finalizeAndSave(ctx, handlerError, res.statusCode)
+      finalizeRequest(ctx, { err: handlerError, statusCode: res.statusCode })
     }, { id }).catch(() => { /* defensive — should not happen */ })
   }
-}
-
-function finalizeAndSave (ctx, err, statusCode) {
-  const endTimeMs = Date.now()
-  ctx.endTime = new Date(endTimeMs).toISOString()
-  ctx.durationInMilliseconds = endTimeMs - ctx.startTimeMs
-  // Aggregate child query statuses: any errored child promotes the
-  // request to status='error', even if the HTTP layer handled the error
-  // gracefully (Express error middleware, etc.). This is the right
-  // signal for the user — if a backend call failed, the request is
-  // "error" from the developer's perspective, even if the API itself
-  // returned a 5xx. The Gantt shows the actual offender.
-  //
-  // Also: a 4xx/5xx HTTP response status, even with zero queries (e.g.
-  // an auth guard that fails before any backend call), means the request
-  // failed from the user's perspective. Mirror that into status='error'.
-  const hasErroredChild = (ctx.queries || []).some((q) => q && q.status === 'error')
-  const httpFailed = typeof statusCode === 'number' && statusCode >= 400
-  if (err) ctx.status = 'error'
-  else if (hasErroredChild) ctx.status = 'error'
-  else if (httpFailed) ctx.status = 'error'
-  else ctx.status = 'ok'
-  if (err) {
-    ctx.error = {
-      name: err.name || 'Error',
-      message: String(err.message ?? err),
-      stack: typeof err.stack === 'string' ? err.stack : ''
-    }
-  } else {
-    ctx.error = null
-  }
-  try {
-    _store().save({
-      id: ctx.id,
-      startTime: ctx.startTime,
-      endTime: ctx.endTime,
-      durationInMilliseconds: ctx.durationInMilliseconds,
-      status: ctx.status,
-      error: ctx.error,
-      queries: ctx.queries
-    })
-  } catch { /* store failures must not crash the request */ }
-
-  // Notify any active WS subscribers that the request is done.
-  try {
-    emitRequestComplete(ctx.id, ctx.status, ctx.durationInMilliseconds)
-  } catch { /* WS errors must not crash the request */ }
 }

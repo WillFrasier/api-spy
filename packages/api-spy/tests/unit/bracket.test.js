@@ -170,7 +170,7 @@ test('start()/end(): bracket API and track() produce identical record shapes', a
     await track('cross.check', async () => {
       await sleep(2)
       return 'ok'
-    }, { metadata: { x: 1 }, onResult: () => ({ y: 2 }) })
+    }, { metadata: { x: 1, y: 2 } })
   })
 
   const stripVolatile = (q) => ({

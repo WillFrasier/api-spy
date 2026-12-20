@@ -58,7 +58,7 @@ test('llm/agent: LLM calls and parallel tools nest under the orchestrator', asyn
   const root = queries.find(q => q.name === 'agent.support.handle')
   const children = queries.filter(q => q.parentQueryId === root.id)
   assert.equal(children.filter(q => q.llm).length, 2)
-  assert.equal(children.filter(q => q.name.startsWith('tool.')).length, 2)
+  assert.equal(children.filter(q => /^(db|http)\./.test(q.name)).length, 2)
 })
 
 test('llm/rate-limit: failed 429 attempt then a successful retry', async () => {

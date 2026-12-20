@@ -29,16 +29,15 @@ test('docs: root README "5-line to instrument" snippet — exact code path works
   const names = dbg.body.queries.map(q => q.name)
   assert.ok(names.includes('db.users.findById'))
   assert.ok(names.includes('http.upstream.profile'))
-  assert.ok(names.includes('llm.gpt-4o-mini.summarize'))
+  assert.ok(names.includes('llm.openai.gpt-4o-mini'))
 
-  // The LLM query MUST carry tokens + cost metadata (the shape documented
-  // in the root + SDK README).
+  // The LLM query MUST carry the typed `llm` block (model, tokens, cost).
   const llm = dbg.body.queries.find(q => q.name.startsWith('llm.'))
-  assert.ok(llm.metadata, 'llm query must have metadata')
-  assert.equal(typeof llm.metadata.tokensIn, 'number')
-  assert.equal(typeof llm.metadata.tokensOut, 'number')
-  assert.equal(typeof llm.metadata.costUsd, 'number')
-  assert.ok(llm.metadata.model, 'llm metadata must include model')
+  assert.ok(llm.llm, 'llm query must have an llm block')
+  assert.ok(llm.llm.model, 'llm block must include model')
+  assert.equal(typeof llm.llm.tokens.input, 'number')
+  assert.equal(typeof llm.llm.tokens.output, 'number')
+  assert.equal(typeof llm.llm.costUsd, 'number')
 })
 
 test('docs: SDK README "init({ store })" example works end-to-end', async () => {

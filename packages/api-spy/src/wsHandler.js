@@ -17,7 +17,7 @@
 //   apiSpy.wsHandler({ path: '/api/v1/apiSpyControl' })(server)
 //   server.listen(3000)
 
-import { setOnQuery } from './onQuery.js'
+import { setOnQuery, setOnQueryStart } from './onQuery.js'
 
 const DEFAULT_PATH = '/api/v1/apiSpyControl'
 
@@ -47,6 +47,16 @@ async function loadWs () {
   return _wsLoadPromise
 }
 
+function broadcast (payload) {
+  if (subscribers.size === 0) return
+  const msg = JSON.stringify(payload)
+  for (const ws of subscribers) {
+    if (ws.readyState === 1 /* OPEN */) {
+      try { ws.send(msg) } catch { /* socket may be mid-close */ }
+    }
+  }
+}
+
 /**
  * Returns a function that attaches a WebSocket server to the given
  * http.Server. This is the seam the spec describes as
@@ -59,15 +69,20 @@ async function loadWs () {
 export function wsHandler (opts = {}) {
   const path = opts.path || DEFAULT_PATH
 
-  // Install the onQuery broadcaster once.
+  // Install the onQuery broadcasters once.
   setOnQuery((ctx, query) => {
-    if (subscribers.size === 0) return
-    const msg = JSON.stringify({ type: 'query', requestId: ctx?.id ?? null, query })
-    for (const ws of subscribers) {
-      if (ws.readyState === 1 /* OPEN */) {
-        try { ws.send(msg) } catch { /* socket may be mid-close */ }
-      }
-    }
+    broadcast({ type: 'query', requestId: ctx?.id ?? null, query })
+  })
+  // A call has started and not finished yet. Sent as a plain copy: the live query object
+  // keeps changing after this point.
+  setOnQueryStart((ctx, query) => {
+    if (!ctx) return
+    broadcast({
+      type: 'query-start',
+      requestId: ctx.id,
+      requestStartTime: ctx.startTime,
+      query: { ...query }
+    })
   })
 
   return async function attachWebSocketServer (httpServer) {
@@ -107,25 +122,23 @@ export function wsHandler (opts = {}) {
 }
 
 /**
+ * Send a `request-start` message so a request shows as pending before its first call
+ * finishes. Called when a request context is created.
+ * @param {{ id: string, startTime: string }} ctx
+ */
+export function emitRequestStart (ctx) {
+  broadcast({ type: 'request-start', requestId: ctx.id, startTime: ctx.startTime })
+}
+
+/**
  * Send a `request-complete` message to all subscribers. Called by
- * expressMiddleware after saving the request record.
+ * finalizeRequest after saving the request record.
  * @param {string} requestId
- * @param {('ok'|'error')} status
+ * @param {('ok'|'error'|'incomplete')} status
  * @param {number} durationInMilliseconds
  */
 export function emitRequestComplete (requestId, status, durationInMilliseconds) {
-  if (subscribers.size === 0) return
-  const msg = JSON.stringify({
-    type: 'request-complete',
-    requestId,
-    status,
-    durationInMilliseconds
-  })
-  for (const ws of subscribers) {
-    if (ws.readyState === 1) {
-      try { ws.send(msg) } catch { /* socket may be mid-close */ }
-    }
-  }
+  broadcast({ type: 'request-complete', requestId, status, durationInMilliseconds })
 }
 
 /**

@@ -26,15 +26,19 @@ const SECTIONS = [
       { url: '/api/v1/llm/agent', label: '/llm/agent — plan → tools → answer (nested)' },
       { url: '/api/v1/llm/rate-limit', label: '/llm/rate-limit — 429, then retry succeeds' },
       { url: '/api/v1/llm/error', label: '/llm/error — OpenAI 500, request fails' },
-      { url: '/api/v1/llm/manual', label: '/llm/manual — custom setup via trackLLM' }
+      { url: '/api/v1/llm/manual', label: '/llm/manual — custom setup via trackLLM' },
+      { url: '/api/v1/scenarios/llm-fanout', label: '/scenarios/llm-fanout — 3 models in parallel (mini / gpt-4o / haiku)' },
+      { url: '/api/v1/scenarios/llm-chain', label: '/scenarios/llm-chain — 3 LLM calls in series (agent pattern)' },
+      { url: '/api/v1/scenarios/slow', label: '/scenarios/slow — ~1.4s total (heavy LLM)' }
     ]
   },
   {
-    heading: 'LLM (older metadata convention)',
+    heading: 'Long-running',
     scenarios: [
-      { url: '/api/v1/scenarios/llm-fanout', label: '/llm-fanout — 3 models in parallel (mini / gpt-4o / haiku)' },
-      { url: '/api/v1/scenarios/llm-chain', label: '/llm-chain — 3 LLM calls in series (agent pattern)' },
-      { url: '/api/v1/scenarios/slow', label: '/scenarios/slow — ~1.4s total (heavy LLM)' }
+      { url: '/api/v1/scenarios/long-parallel', label: '/scenarios/long-parallel — 4 slow calls at once (~4s)' },
+      { url: '/api/v1/scenarios/long-pipeline', label: '/scenarios/long-pipeline — serial → 3 parallel → serial (~9s)' },
+      { url: '/api/v1/scenarios/very-long', label: '/scenarios/very-long — one 10s call' },
+      { url: '/api/v1/scenarios/full-stack', label: '/scenarios/full-stack — browser → 6 db → 3 llm → browser (~6s)' }
     ]
   },
   {

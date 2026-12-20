@@ -4,16 +4,17 @@
 import React from 'react'
 
 /**
- * @param {{ count: number, errorCount?: number, isOpen: boolean, onClick: () => void, onMouseDown?: (e: any) => void }} props
+ * @param {{ count: number, errorCount?: number, connected?: boolean, isOpen: boolean, onClick: () => void, onMouseDown?: (e: any) => void }} props
  */
-export function Gliph ({ count, errorCount = 0, isOpen, onClick, onMouseDown }) {
+export function Gliph ({ count, errorCount = 0, connected = true, isOpen, onClick, onMouseDown }) {
   const hasErrors = errorCount > 0
-  const title = hasErrors
+  const counts = hasErrors
     ? `api-spy: ${count} request${count === 1 ? '' : 's'} (${errorCount} errored)`
     : `api-spy: ${count} request${count === 1 ? '' : 's'}`
+  const title = connected ? counts : `${counts} — connection lost, retrying`
   return (
     <button
-      className={`api-spy-gliph ${hasErrors ? 'api-spy-gliph--has-errors' : ''}`}
+      className={`api-spy-gliph ${hasErrors ? 'api-spy-gliph--has-errors' : ''} ${connected ? '' : 'api-spy-gliph--offline'}`}
       onClick={onClick}
       onMouseDown={onMouseDown}
       aria-label="api-spy debug overlay"

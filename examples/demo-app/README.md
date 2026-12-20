@@ -11,8 +11,8 @@ backend calls:
 
 1. **DB read** — `db.users.findById` (fake, 30 ms)
 2. **HTTP fetch** — `http.upstream.profile` (fake, 60 ms)
-3. **LLM summary** — `llm.gpt-4o-mini.summarize` (fake, 120 ms, with
-   `tokensIn` / `tokensOut` / `costUsd` / `model` metadata)
+3. **LLM summary** — `llm.openai.gpt-4o-mini` (fake, 120 ms, with
+   typed `llm` block: model, tokens, cost)
 
 Each request gets a fresh `X-ApiSpy-RequestId` UUID. The full request
 tree is saved in memory and can be inspected via
@@ -46,8 +46,8 @@ $ curl http://localhost:3000/api/v1/apiDebugger/5b1f3c8e-2c4a-4f0e-9a4d-1a2b3c4d
   "queries": [
     { "id": "…", "name": "db.users.findById",         "durationInMilliseconds": 30,  "status": "ok" },
     { "id": "…", "name": "http.upstream.profile",     "durationInMilliseconds": 60,  "status": "ok" },
-    { "id": "…", "name": "llm.gpt-4o-mini.summarize", "durationInMilliseconds": 120, "status": "ok",
-      "metadata": { "model": "gpt-4o-mini", "tokensIn": 142, "tokensOut": 24, "costUsd": 0.000123, "provider": "openai" } }
+    { "id": "…", "name": "llm.openai.gpt-4o-mini", "durationInMilliseconds": 120, "status": "ok",
+      "llm": { "provider": "openai", "model": "gpt-4o-mini", "tokens": { "input": 142, "output": 24 }, "costUsd": 0.000123 } }
   ],
   "error": null
 }
@@ -70,7 +70,7 @@ npm test
   (404 unknown id, 400 malformed id), and the SC-004 100-concurrent
   stress test (100 distinct ids, zero cross-contamination between
   requests).
-- The LLM test asserts that `tokensIn` / `tokensOut` / `costUsd` /
+- The LLM test asserts that the `llm` block's `tokens`, `costUsd` and
   `model` are carried through to the recorded tree, so LLM cost
   tracking is a first-class shape — not a footnote.
 

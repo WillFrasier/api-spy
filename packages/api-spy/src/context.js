@@ -4,6 +4,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { bindContextAccessor } from './log.js'
+import { emitRequestStart } from './wsHandler.js'
 
 const storage = new AsyncLocalStorage()
 bindContextAccessor(() => storage.getStore() || null)
@@ -14,7 +15,7 @@ bindContextAccessor(() => storage.getStore() || null)
  * @property {string} name
  * @property {number} startTimeMs
  * @property {number|null} endTimeMs
- * @property {('ok'|'error'|'incomplete')} status
+ * @property {('running'|'ok'|'error'|'incomplete')} status
  * @property {object|null} error
  * @property {object|null} metadata
  */
@@ -66,17 +67,37 @@ export function run (fn, opts = {}) {
   // even though the express middleware already opened the scope.
   // The bracket API's startRequest()/endRequest() is the one that
   // refuses to nest — see bracket.js for the rule that applies there.
-  const id = opts.id || randomUUID()
+  // Only the outermost run() is a new request; a nested one is not announced.
+  const outermost = !storage.getStore()
+  const ctx = newContext(opts.id || randomUUID())
+  if (outermost) announceRequest(ctx)
+  return Promise.resolve(storage.run(ctx, fn))
+}
+
+/**
+ * Build a request context. The one place a context is made, so there is one
+ * start time. Callers that start a request announce it with announceRequest().
+ *
+ * @param {string} id
+ * @param {object} [extra]  fields merged onto the context (bracket mode)
+ * @returns {RequestContext}
+ */
+export function newContext (id, extra = {}) {
   const startTimeMs = Date.now()
-  /** @type {RequestContext} */
   const ctx = {
     id,
     startTime: new Date(startTimeMs).toISOString(),
     startTimeMs,
     queries: [],
-    openQueries: []
+    openQueries: [],
+    ...extra
   }
-  return Promise.resolve(storage.run(ctx, fn))
+  return ctx
+}
+
+/** Tell live subscribers a request has started. */
+export function announceRequest (ctx) {
+  try { emitRequestStart(ctx) } catch { /* WS errors must not crash the request */ }
 }
 
 /**

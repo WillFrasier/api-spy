@@ -41,23 +41,16 @@ app.listen(3000);
 ### Server — instrumenting LLM calls
 
 ```js
-const model = "gpt-4o";
-const summary = await apiSpy.track(
+const completion = await apiSpy.trackLLM(
   "llm.example",
   () =>
     openai.chat.completions.create({
-      model: model,
+      model: "gpt-4o",
       messages: [{ role: "user", content: `Summarize: ${text}` }],
     }),
-  {
-    metadata: { provider: "openai", model: model },
-    onResult: (r) => ({
-      tokensIn: r.usage.prompt_tokens,
-      tokensOut: r.usage.completion_tokens,
-      costUsd: llmCost(model, r.usage.prompt_tokens, r.usage.completion_tokens),
-    }),
-  },
+  { provider: "openai", model: "gpt-4o" },
 );
+// Model, token usage and cost are read from the response and shown in the overlay.
 ```
 
 ### Server - When a closure won't cut it (`start` / `end`)
@@ -153,8 +146,8 @@ apiSpy.wsHandler({ path: "/ws/debug" })(server);
 
 | Option     | Type                 | Description                                                                                                                                                                            |
 | ---------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `metadata` | `object`             | Arbitrary key-value data attached to the query record. Use for tags like `table`, `host`, or `model`.                                                                                  |
-| `onResult` | `(result) => object` | Called with the return value of `fn`. Return an object of fields to merge into the query's metadata — useful for extracting `tokensIn`, `tokensOut`, and `costUsd` from LLM responses. |
+| `metadata` | `object`             | Arbitrary key-value data attached to the query record. Use for tags like `table` or `host`.                                                                                  |
+| `onResult` | `(result) => object` | Called with the return value of `fn`. Return an object of fields to merge into the query's metadata — useful for tagging a call with a value from its result, such as a row count. LLM calls use `trackLLM()`, not this. |
 
 ## Troubleshooting
 

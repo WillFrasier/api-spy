@@ -25,7 +25,7 @@
 //   the outer call has not yet finished.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
-import { getOnQuery } from './onQuery.js'
+import { getOnQuery, getOnQueryStart } from './onQuery.js'
 
 /** @type {AsyncLocalStorage<{ ctx: object, id: string }>} */
 const queryScope = new AsyncLocalStorage()
@@ -103,7 +103,7 @@ function resolveParent (ctx) {
  * @property {string} startTime
  * @property {string|null} endTime
  * @property {number} durationInMilliseconds
- * @property {('ok'|'error'|'incomplete')} status
+ * @property {('running'|'ok'|'error'|'incomplete')} status  running until finalized; incomplete = never ended
  * @property {{name:string,message:string,stack:string}|null} error
  * @property {Record<string, unknown>|null} metadata
  * @property {object} [llm]   present on LLM calls — see llm.js
@@ -131,7 +131,7 @@ export function newQuery (ctx, name, opts = {}) {
     startTime: new Date(startTimeMs).toISOString(),
     endTime: null,
     durationInMilliseconds: 0,
-    status: 'ok',
+    status: 'running',
     error: null,
     metadata: opts && opts.metadata ? { ...opts.metadata } : null
   }
@@ -141,33 +141,42 @@ export function newQuery (ctx, name, opts = {}) {
     ctx.openQueries.push(queryId)
   }
 
+  // Tell live subscribers the call is in flight (the overlay draws a running bar).
+  const startHook = getOnQueryStart()
+  if (startHook) {
+    try { startHook(ctx, query) } catch { /* subscriber errors must never break the caller */ }
+  }
+
   return { query, startTimeMs }
 }
 
 /**
- * Finalize a query record and fire the onQuery hook.
+ * Finalize a running query record and fire the onQuery hook. A query that is
+ * already final (e.g. settled `incomplete` when its request ended) is left as is.
  *
  * @param {import('./context.js').RequestContext|null} ctx
  * @param {Query} query
- * @param {('ok'|'error'|'incomplete')} status
+ * @param {('ok'|'error'|'incomplete')} status  the final status
  * @param {Error|null} err
  * @param {number} startTimeMs
  */
 export function finalizeQuery (ctx, query, status, err, startTimeMs) {
+  if (query.status !== 'running') return
   const endTimeMs = Date.now()
   query.endTime = new Date(endTimeMs).toISOString()
   query.durationInMilliseconds = endTimeMs - startTimeMs
   query.status = status
-  if (err) {
-    query.error = {
-      name: err.name || 'Error',
-      message: String(err.message ?? err),
-      stack: typeof err.stack === 'string' ? err.stack : ''
-    }
-  } else {
-    query.error = null
-  }
+  query.error = err ? toErrorRecord(err) : null
   notify(ctx, query)
+}
+
+/** @returns {{name:string,message:string,stack:string}} */
+export function toErrorRecord (err) {
+  return {
+    name: err.name || 'Error',
+    message: String(err.message ?? err),
+    stack: typeof err.stack === 'string' ? err.stack : ''
+  }
 }
 
 function notify (ctx, query) {

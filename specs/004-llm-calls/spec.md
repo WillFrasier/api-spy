@@ -6,9 +6,8 @@
 
 ## Context
 
-Today an LLM call is a plain `track()` with free-form metadata
-(`tokensIn`, `tokensOut`, `costUsd`) filled in by `onResult`. Every
-caller has to extract usage and price it by hand, cached tokens are not
+Before this feature an LLM call was a plain `track()` with free-form
+metadata. Every caller had to extract usage and price it by hand, cached tokens are not
 shown, and payloads are not captured.
 
 This feature makes LLM calls a typed query. Timing, errors, nesting,
@@ -33,7 +32,8 @@ capture is on by default; no redaction.
    Every `messages.create()` call shows up as an LLM bar with provider,
    model, tokens, cost and payloads. Same for `wrapLLM(new OpenAI({ baseURL }))`.
 2. **Manual.** For a custom setup:
-   `apiSpy.trackLLM('llm.summarize', () => myCall(), { provider, model, request })`.
+   `apiSpy.trackLLM('llm.openai.gpt-4o-mini', () => myCall(), { provider, model, request })`.
+   Names follow `llm.<provider>.<model>`, as `wrapLLM` names its calls.
    The response's usage is read automatically if it is Anthropic- or
    OpenAI-shaped.
 3. **Inspect.** In the overlay, clicking an LLM bar shows provider, model,
@@ -58,8 +58,8 @@ capture is on by default; no redaction.
     response: unknown | null
   }
   ```
-  Both wire contracts allow it. Existing `metadata.costUsd/tokensIn/tokensOut`
-  keeps working.
+  Both wire contracts allow it. It is the only way a query is marked as an
+  LLM call; metadata is never read for that.
 - **FR-002** Token meaning is the same for every provider:
   `input` = uncached input tokens, `cacheRead` and `cacheWrite` are
   separate. For OpenAI-shaped usage,

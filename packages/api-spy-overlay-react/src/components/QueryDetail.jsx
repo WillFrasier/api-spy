@@ -50,7 +50,7 @@ export function QueryDetail ({ query, onClose }) {
       <dl className="api-spy-detail__grid">
         {v && <Row label="provider">{v.provider || '–'}</Row>}
         {v && <Row label="model">{v.model || '–'}</Row>}
-        <Row label="status"><span className={`api-spy-detail__status--${query.status}`}>{query.status}</span>{llm && llm.httpStatus ? ` (HTTP ${llm.httpStatus})` : ''}</Row>
+        <Row label="status"><span className="api-spy-detail__status" data-status={query.status}>{query.status}</span>{llm && llm.httpStatus ? ` (HTTP ${llm.httpStatus})` : ''}</Row>
         <Row label="start">{formatTime(query.startTime)}</Row>
         <Row label="end">{formatTime(query.endTime)}</Row>
         <Row label="duration">{query.durationInMilliseconds}ms{llm && llm.stream ? ' (streamed)' : ''}</Row>

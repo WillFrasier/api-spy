@@ -8,7 +8,7 @@ import express from 'express'
 import { createServer } from 'node:http'
 import { WebSocket } from 'ws'
 import * as apiSpy from 'api-spy'
-import { run, track, _resetOnQueryForTests } from 'api-spy'
+import { track, _resetOnQueryForTests } from 'api-spy'
 
 // Set up a fresh app + http.Server + wsHandler for each test
 async function makeApp () {
@@ -17,14 +17,12 @@ async function makeApp () {
   app.use(apiSpy.expressMiddleware())
   app.get('/api/v1/users/:id', async (req, res, next) => {
     try {
-      await run(async () => {
-        await track('db.find', async () => {
-          await new Promise(r => setTimeout(r, 20))
-        })
-        await track('http.fetch', async () => {
-          await new Promise(r => setTimeout(r, 30))
-        })
-      }, { id: req.headers['x-apispy-requestid'] })
+      await track('db.find', async () => {
+        await new Promise(r => setTimeout(r, 20))
+      })
+      await track('http.fetch', async () => {
+        await new Promise(r => setTimeout(r, 30))
+      })
       res.json({ id: req.params.id })
     } catch (err) { next(err) }
   })
@@ -180,6 +178,42 @@ test('wsHandler unsubscribes a disconnected client and the server keeps serving'
     await new Promise(r => setTimeout(r, 50))
     const res = await fetch(`http://localhost:${port}/api/v1/users/42`)
     assert.equal(res.status, 200)
+  } finally {
+    await teardown(server)
+  }
+})
+
+test('wsHandler announces request-start and query-start before each call finishes', async () => {
+  const { server, port } = await makeApp()
+  try {
+    const ws = new WebSocket(`ws://localhost:${port}/api/v1/apiSpyControl`)
+    await new Promise((resolve) => ws.once('open', resolve))
+
+    const messages = []
+    ws.on('message', (data) => messages.push(JSON.parse(data.toString())))
+
+    await fetch(`http://localhost:${port}/api/v1/users/42`)
+
+    const start = Date.now()
+    while (!messages.some(m => m.type === 'request-complete') && Date.now() - start < 2000) {
+      await new Promise(r => setTimeout(r, 10))
+    }
+    const types = messages.map(m => m.type)
+    assert.equal(types[0], 'request-start')
+    assert.equal(typeof messages[0].startTime, 'string')
+
+    // db.find: its query-start arrives before its finished query message
+    const startIdx = messages.findIndex(m => m.type === 'query-start' && m.query.name === 'db.find')
+    const doneIdx = messages.findIndex(m => m.type === 'query' && m.query.name === 'db.find')
+    assert.ok(startIdx >= 0 && doneIdx > startIdx, `query-start (${startIdx}) must precede query (${doneIdx})`)
+    const started = messages[startIdx]
+    assert.equal(started.query.endTime, null)
+    assert.equal(started.requestId, messages[0].requestId)
+    assert.equal(started.requestStartTime, messages[0].startTime)
+    // same query id on both messages, so a client can replace one with the other
+    assert.equal(started.query.id, messages[doneIdx].query.id)
+
+    ws.close()
   } finally {
     await teardown(server)
   }
