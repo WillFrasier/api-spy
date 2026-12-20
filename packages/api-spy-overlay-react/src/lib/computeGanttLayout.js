@@ -11,7 +11,7 @@
  * @property {string} startTime
  * @property {string|null} endTime
  * @property {number} durationInMilliseconds
- * @property {('ok'|'error')} status
+ * @property {import('./status.js').Status} status
  * @property {object|null} error
  * @property {Record<string, unknown>|null} metadata
  */
@@ -22,7 +22,7 @@
  * @property {string} name
  * @property {number} startPercent   0..100
  * @property {number} widthPercent   0..100 (min 0.5)
- * @property {('ok'|'error')} status
+ * @property {import('./status.js').Status} status
  * @property {number} durationMs
  */
 

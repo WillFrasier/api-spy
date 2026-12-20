@@ -48,17 +48,17 @@ test('US5 demo: after /users call, /apiDebugger/:id returns 3 instrumented queri
   assert.ok(names.some(n => n.startsWith('llm.')), 'must include a llm.* query')
 })
 
-test('US5 demo: LLM query carries tokens + cost metadata (your real-world ask)', async () => {
+test('US5 demo: LLM query carries a typed llm block with tokens + cost', async () => {
   const usersRes = await request(app).get('/api/v1/users/42')
   const id = usersRes.headers['x-apispy-requestid']
   const dbgRes = await request(app).get(`/api/v1/apiDebugger/${id}`)
   const llm = dbgRes.body.queries.find(q => q.name.startsWith('llm.'))
   assert.ok(llm, 'llm query must exist')
-  assert.ok(llm.metadata, 'llm query must have metadata')
-  assert.equal(typeof llm.metadata.tokensIn, 'number')
-  assert.equal(typeof llm.metadata.tokensOut, 'number')
-  assert.equal(typeof llm.metadata.costUsd, 'number')
-  assert.ok(llm.metadata.model, 'llm metadata must include model')
+  assert.ok(llm.llm, 'llm query must have an llm block')
+  assert.equal(typeof llm.llm.tokens.input, 'number')
+  assert.equal(typeof llm.llm.tokens.output, 'number')
+  assert.equal(typeof llm.llm.costUsd, 'number')
+  assert.ok(llm.llm.model, 'llm block must include model')
 })
 
 test('US5 demo: debugger endpoint returns 404 with error schema for unknown id', async () => {

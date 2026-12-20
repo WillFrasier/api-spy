@@ -5,12 +5,17 @@ import React, { useState } from 'react'
 import { GanttChart } from './GanttChart.jsx'
 import { QueryDetail } from './QueryDetail.jsx'
 import { shortRequestLabel } from '../lib/requestLabel.js'
+import { startedAtMs, formatClock } from '../lib/requestTime.js'
+import { kindSummary, KIND_LABELS } from '../lib/callKind.js'
+import { EDGES } from '../lib/panelGeometry.js'
+import { usePanelGeometry } from '../hooks/usePanelGeometry.js'
 import { llmTotals, formatTokens, formatUsd } from '../lib/llmSummary.js'
 
 /**
- * @param {{ requests: Array<any>, onClose: () => void }} props
+ * @param {{ requests: Array<any>, onClose: () => void, onClear?: () => void }} props
  */
-export function Panel ({ requests, onClose }) {
+export function Panel ({ requests, onClose, onClear }) {
+  const { geo, begin, move, end } = usePanelGeometry()
   const [selectedId, setSelectedId] = useState(requests[0]?.id ?? null)
   const [selectedQueryId, setSelectedQueryId] = useState(null)
   const selected = requests.find(r => r.id === selectedId) || requests[0]
@@ -25,28 +30,59 @@ export function Panel ({ requests, onClose }) {
   }
 
   return (
-    <div className="api-spy-panel" role="dialog" aria-label="api-spy debug panel">
-      <div className="api-spy-panel__header">
+    <div
+      className="api-spy-panel"
+      role="dialog"
+      aria-label="api-spy debug panel"
+      style={{ left: geo.x, top: geo.y, width: geo.w, height: geo.h }}
+    >
+      <div
+        className="api-spy-panel__header"
+        onPointerDown={begin('move')}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+        title="drag to move"
+      >
         <span className="api-spy-panel__title">api-spy — live requests</span>
-        <button className="api-spy-panel__close" onClick={onClose} aria-label="close">×</button>
+        <span className="api-spy-panel__actions">
+          {onClear && <button className="api-spy-panel__clear" onClick={onClear} disabled={requests.length === 0}>clear</button>}
+          <button className="api-spy-panel__close" onClick={onClose} aria-label="close">×</button>
+        </span>
       </div>
       <div className="api-spy-panel__body">
         <div className="api-spy-panel__list">
           {requests.length === 0 && <div className="api-spy-panel__empty">no requests captured yet</div>}
-          {requests.map((r) => {
+          {requests.map((r, index) => {
             const t = llmTotals(r.queries)
+            const clock = formatClock(startedAtMs(r))
+            const kinds = kindSummary(r.queries)
+            const stats = [
+              `${r.queries.length} ${r.queries.length === 1 ? 'call' : 'calls'}`,
+              r.durationInMilliseconds != null ? `${r.durationInMilliseconds}ms` : null,
+              t.costUsd !== null ? formatUsd(t.costUsd) : null
+            ].filter(Boolean)
             return (
               <button
                 key={r.id}
-                className={`api-spy-request api-spy-request--${r.status} ${r.id === selected?.id ? 'api-spy-request--selected' : ''}`}
+                title={`${r.label || 'request'} · ${r.id}`}
+                data-status={r.status}
+                className={`api-spy-request ${index === 0 ? 'api-spy-request--latest' : ''} ${r.id === selected?.id ? 'api-spy-request--selected' : ''}`}
                 onClick={() => selectRequest(r.id)}
               >
-                {r.label && <span className="api-spy-request__label">{shortRequestLabel(r.label)}</span>}
-                <span className="api-spy-request__id">{r.id.slice(0, 8)}</span>
-                <span className="api-spy-request__count">{r.queries.length} {r.queries.length === 1 ? 'call' : 'calls'}</span>
-                <span className={`api-spy-request__status api-spy-request__status--${r.status}`}>{r.status}</span>
-                {r.durationInMilliseconds != null && <span className="api-spy-request__duration">{r.durationInMilliseconds}ms</span>}
-                {t.costUsd !== null && <span className="api-spy-request__cost">{formatUsd(t.costUsd)}</span>}
+                <span className="api-spy-request__top">
+                  <span className="api-spy-request__label">{r.label ? shortRequestLabel(r.label) : r.id.slice(0, 8)}</span>
+                  {r.status !== 'ok' && <span className="api-spy-status" data-status={r.status}>{r.status}</span>}
+                  {clock && <span className="api-spy-request__time" title={index === 0 ? 'latest request' : undefined}>{clock}</span>}
+                </span>
+                <span className="api-spy-request__meta">
+                  <span className="api-spy-request__kinds">
+                    {kinds.map(({ kind, count }) => (
+                      <span key={kind} className="api-spy-kind" data-kind={kind} title={`${KIND_LABELS[kind]} ×${count}`} />
+                    ))}
+                  </span>
+                  <span className="api-spy-request__stats">{stats.join(' · ')}</span>
+                </span>
               </button>
             )
           })}
@@ -57,7 +93,7 @@ export function Panel ({ requests, onClose }) {
               <div className="api-spy-panel__detail-header">
                 {selected.label && <span className="api-spy-panel__detail-label">{selected.label}</span>}
                 <span className="api-spy-panel__detail-id">{selected.id}</span>
-                <span className={`api-spy-panel__detail-status api-spy-panel__detail-status--${selected.status}`}>{selected.status}</span>
+                <span className="api-spy-status" data-status={selected.status}>{selected.status}</span>
                 {selected.durationInMilliseconds != null && <span className="api-spy-panel__detail-duration">{selected.durationInMilliseconds}ms total</span>}
                 {totals && totals.calls > 0 && (
                   <span className="api-spy-panel__detail-llm">
@@ -81,6 +117,16 @@ export function Panel ({ requests, onClose }) {
           )}
         </div>
       </div>
+      {EDGES.map(edge => (
+        <div
+          key={edge}
+          className={`api-spy-panel__edge api-spy-panel__edge--${edge}`}
+          onPointerDown={begin(edge)}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+        />
+      ))}
     </div>
   )
 }

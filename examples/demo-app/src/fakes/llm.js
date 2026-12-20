@@ -1,6 +1,5 @@
-// llm.js — fake LLM calls. Simulates latency + produces tokens + cost
-// metadata that flows into the api-spy query record so it shows up in
-// the overlay's Gantt bar and the debugger JSON.
+// llm.js — fake LLM calls. Simulates latency and returns OpenAI-shaped responses (with token
+// usage and cost) that trackLLM() records on the query's typed `llm` block.
 //
 // Cost model (approximate, June 2026):
 //   gpt-4o-mini:   $0.15 / 1M input,  $0.60 / 1M output
@@ -8,7 +7,7 @@
 //   claude-haiku:  $0.80 / 1M input,  $4.00 / 1M output
 //   llama-3.1-70b: $0.59 / 1M input,  $0.79 / 1M output
 //
-// These are example numbers; the point is the metadata, not the prices.
+// These are example numbers; the point is the recorded usage, not the prices.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -20,7 +19,7 @@ const PRICING = {
 }
 
 // 1 token ≈ 4 chars of English text (rough). For a fake we don't need exact
-// tiktoken — we just want realistic numbers in the metadata.
+// tiktoken — we just want realistic numbers in the usage.
 function estimateTokens (text) {
   return Math.max(1, Math.round((text || '').length / 4))
 }
@@ -58,16 +57,21 @@ export async function summarize (input) {
   return `Summary of ${input.name || input.id}: short and snappy.`
 }
 
-// Verbose call used by the new LLM-only scenario. Takes a real prompt and
-// a model; computes tokens + cost as if the call had really happened.
+// A chat completion with an OpenAI-shaped response, so trackLLM() reads the model, token usage
+// and cost from it. Latency scales with model "size" so the Gantt has variety.
 export async function chatCompletion ({ prompt, model = 'gpt-4o-mini' } = {}) {
-  const tokensIn = estimateTokens(prompt)
-  // Simulate latency scaled by model "size" so the Gantt has variety.
   const latencyByModel = { 'gpt-4o-mini': 250, 'gpt-4o': 900, 'claude-haiku': 350, 'llama-3.1-70b': 600 }
-  const latencyMs = latencyByModel[model] || 400
-  await sleep(latencyMs)
-  const body = VERBOSE_BODIES[model] || VERBOSE_BODIES['gpt-4o-mini']
-  const tokensOut = estimateTokens(body)
-  const costUsd = priceFor(model, tokensIn, tokensOut)
-  return { text: body, model, tokensIn, tokensOut, latencyMs, costUsd }
+  await sleep(latencyByModel[model] || 400)
+  const content = VERBOSE_BODIES[model] || VERBOSE_BODIES['gpt-4o-mini']
+  const promptTokens = estimateTokens(prompt)
+  const completionTokens = estimateTokens(content)
+  return {
+    model,
+    choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+    usage: {
+      prompt_tokens: promptTokens,
+      completion_tokens: completionTokens,
+      cost: priceFor(model, promptTokens, completionTokens)
+    }
+  }
 }

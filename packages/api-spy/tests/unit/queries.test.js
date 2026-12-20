@@ -35,7 +35,7 @@ test('newQuery(): assigns a v4 UUID and registers the query on ctx.queries + ctx
   assert.match(query.startTime, ISO_8601_MS)
   assert.equal(query.endTime, null)
   assert.equal(query.durationInMilliseconds, 0)
-  assert.equal(query.status, 'ok')
+  assert.equal(query.status, 'running')
   assert.equal(query.error, null)
   assert.equal(query.metadata, null)
 
@@ -82,7 +82,7 @@ test('newQuery(): without opts.metadata, metadata is null (not undefined)', () =
 test('newQuery(): with null ctx (orphan), no record is appended anywhere but a query is returned', () => {
   const { query } = newQuery(null, 'orphan')
   assert.equal(query.parentQueryId, null)
-  assert.equal(query.status, 'ok')
+  assert.equal(query.status, 'running')
   // No throw — this is the documented orphan behavior.
 })
 

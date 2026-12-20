@@ -1,9 +1,8 @@
 // llmSummary.js — pure helpers for showing LLM calls in the overlay.
 // Spec: specs/004-llm-calls/spec.md (US3)
 //
-// Reads the typed `query.llm` block, and falls back to the older
-// metadata convention (metadata.tokensIn / tokensOut / costUsd) so
-// existing instrumentation still shows up.
+// Reads the typed `query.llm` block written by trackLLM / wrapLLM. That is the only source:
+// a query without it is not an LLM call.
 
 /** Format a USD number compactly: $0, $1.2e-5, $0.0123, $1.234, $1,234, $1.2k */
 export function formatUsd (n) {
@@ -44,18 +43,6 @@ export function llmView (query) {
       costUsd: query.llm.costUsd ?? null
     }
   }
-  const md = query.metadata
-  if (md && (typeof md.costUsd === 'number' || typeof md.tokensIn === 'number')) {
-    return {
-      provider: typeof md.provider === 'string' ? md.provider : null,
-      model: typeof md.model === 'string' ? md.model : null,
-      input: typeof md.tokensIn === 'number' ? md.tokensIn : null,
-      output: typeof md.tokensOut === 'number' ? md.tokensOut : null,
-      cacheRead: null,
-      cacheWrite: null,
-      costUsd: typeof md.costUsd === 'number' ? md.costUsd : null
-    }
-  }
   return null
 }
 
@@ -69,7 +56,7 @@ export function barSummary (query) {
   const v = llmView(query)
   if (v) {
     const parts = []
-    if (query.llm && v.model) parts.push(v.model)
+    if (v.model) parts.push(v.model)
     if (v.input !== null || v.output !== null) {
       // Cache reads only: cache writes cost more than normal input.
       const cached = v.cacheRead || 0

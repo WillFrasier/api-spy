@@ -4,10 +4,12 @@
 // Spec: specs/003-overlay/spec.md §FR-009..FR-010, US5.
 //
 // State model:
-//   - requests: Map<requestId, { status, queries[], startedAt, completedAt? }>
+//   - requests: Map<requestId, { id, status, queries[], startTime } (the SDK's request record shape)>
 //   - selectedId: requestId | null
 // Incoming WS messages dispatch updates; UI re-renders on state change.
 import { useEffect, useReducer, useRef } from 'react'
+import { sortNewestFirst } from '../lib/requestTime.js'
+import { PENDING } from '../lib/status.js'
 
 const DEFAULT_PATH = '/api/v1/apiSpyControl'
 
@@ -39,7 +41,9 @@ export function useApiSpyWebSocket (opts = {}) {
       ws.onmessage = (event) => {
         let msg
         try { msg = JSON.parse(event.data) } catch { return }
-        if (msg.type === 'query') dispatch({ type: 'query', payload: msg })
+        if (msg.type === 'request-start') dispatch({ type: 'request-start', payload: msg })
+        else if (msg.type === 'query-start') dispatch({ type: 'query-start', payload: msg })
+        else if (msg.type === 'query') dispatch({ type: 'query', payload: msg })
         else if (msg.type === 'request-complete') dispatch({ type: 'request-complete', payload: msg })
         else if (msg.type === 'pong') { /* keepalive */ }
       }
@@ -64,22 +68,47 @@ export function useApiSpyWebSocket (opts = {}) {
   }, [path, disabled])
 
   return {
-    requests: Array.from(state.requests.values()).sort((a, b) => b.startedAt - a.startedAt).slice(0, maxRequests),
+    requests: sortNewestFirst(Array.from(state.requests.values())).slice(0, maxRequests),
     dispatch
   }
 }
 
-function reducer (state, action) {
+function upsertRequest (requests, requestId, startTime) {
+  return requests.get(requestId) || { id: requestId, status: PENDING, queries: [], startTime: startTime ?? new Date().toISOString() }
+}
+
+// A query-start and its later finished `query` carry the same query id: the finished
+// one replaces the running one in place; an unseen id is appended.
+function withQuery (queries, query) {
+  const i = queries.findIndex(q => q.id === query.id)
+  if (i === -1) return [...queries, query]
+  const next = queries.slice()
+  next[i] = query
+  return next
+}
+
+export function reducer (state, action) {
+  if (action.type === 'request-start') {
+    const { requestId, startTime } = action.payload
+    if (!requestId || state.requests.has(requestId)) return state
+    const requests = new Map(state.requests)
+    requests.set(requestId, upsertRequest(requests, requestId, startTime))
+    return { ...state, requests }
+  }
+  if (action.type === 'query-start') {
+    const { requestId, requestStartTime, query } = action.payload
+    if (!requestId || !query) return state
+    const requests = new Map(state.requests)
+    const existing = upsertRequest(requests, requestId, requestStartTime)
+    requests.set(requestId, { ...existing, queries: withQuery(existing.queries, query) })
+    return { ...state, requests }
+  }
   if (action.type === 'query') {
     const { requestId, query } = action.payload
     if (!requestId) return state
     const requests = new Map(state.requests)
-    const existing = requests.get(requestId) || { id: requestId, status: 'pending', queries: [], startedAt: Date.now() }
-    const updated = {
-      ...existing,
-      queries: [...existing.queries, query]
-    }
-    requests.set(requestId, updated)
+    const existing = upsertRequest(requests, requestId)
+    requests.set(requestId, { ...existing, queries: withQuery(existing.queries, query) })
     const order = state.order.includes(requestId) ? state.order : [...state.order, requestId]
     return { requests, order }
   }
@@ -88,7 +117,7 @@ function reducer (state, action) {
     const requests = new Map(state.requests)
     const existing = requests.get(requestId)
     if (!existing) return state
-    requests.set(requestId, { ...existing, status, durationInMilliseconds, completedAt: Date.now() })
+    requests.set(requestId, { ...existing, status, durationInMilliseconds })
     return { ...state, requests }
   }
   return state

@@ -2,8 +2,8 @@
 // WebSocket (serverless, Next.js route handlers).
 //
 // Polls `url` (same-origin, cookies sent) every `intervalMs`. The endpoint
-// returns `{ requests: [{ id, status, queries, startedAt, durationInMilliseconds }] }`
-// in the same record shape the WebSocket reducer builds; each response
+// returns `{ requests: [{ id, startTime, status, queries, durationInMilliseconds }] }`
+// — the SDK's request records, as `store.list()` returns them; each response
 // replaces the list. A 401, 403 or 404 stops polling (not signed in, not
 // allowed, or the feature is off), so a locked-out viewer costs nothing.
 import { useEffect, useState } from 'react'

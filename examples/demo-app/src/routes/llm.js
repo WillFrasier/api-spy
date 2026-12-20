@@ -86,8 +86,8 @@ router.get('/agent', async (req, res, next) => {
         messages: [{ role: 'user', content: 'Customer 42 says their last order is missing. Plan the steps.' }]
       })
       const [user, profile] = await Promise.all([
-        apiSpy.track('tool.db.users.findById', () => findUser(42), { metadata: { tool: 'lookup_user' } }),
-        apiSpy.track('tool.http.orders.recent', () => fetchProfile(42), { metadata: { tool: 'recent_orders' } })
+        apiSpy.track('db.users.findById', () => findUser(42), { metadata: { tool: 'lookup_user' } }),
+        apiSpy.track('http.orders.recent', () => fetchProfile(42), { metadata: { tool: 'recent_orders' } })
       ])
       const answer = await openai.chat.completions.create({
         model: 'gpt-4o',

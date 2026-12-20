@@ -35,10 +35,10 @@ app.get('/users/:id', async (req, res, next) => {
     const profile = await apiSpy.track('http.upstream.profile',
       () => fetch(`https://profile.example.com/${user.id}`).then(r => r.json())
     )
-    const summary = await apiSpy.track(
-      'llm.gpt-4o-mini.summarize',
-      () => llm.summarize(profile),
-      { metadata: { model: 'gpt-4o-mini', tokensIn: 142, tokensOut: 58, costUsd: 0.000123 } }
+    const summary = await apiSpy.trackLLM(
+      'llm.openai.gpt-4o-mini',
+      () => openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [/* … */] }),
+      { provider: 'openai', model: 'gpt-4o-mini' }
     )
     res.json({ user, summary })
   } catch (err) {
@@ -146,7 +146,7 @@ type RequestRecord = {
   startTime: string                       // ISO 8601 with milliseconds
   endTime: string | null
   durationInMilliseconds: number
-  status: 'ok' | 'error'
+  status: 'ok' | 'error' | 'incomplete'  // incomplete: a call never ended
   error: { name: string, message: string, stack: string } | null
   queries: Query[]
 }
@@ -158,7 +158,7 @@ type Query = {
   startTime: string
   endTime: string | null
   durationInMilliseconds: number
-  status: 'ok' | 'error'
+  status: 'running' | 'ok' | 'error' | 'incomplete'  // running until it ends; incomplete: never ended
   error: { name: string, message: string, stack: string } | null
   metadata: Record<string, unknown> | null
 }
@@ -189,10 +189,11 @@ The debugger endpoint (or any consumer) wraps a `RequestRecord` into the
       "durationInMilliseconds": 23, "status": "ok", "error": null,
       "metadata": { "url": "https://api.example.com/profile" } },
     { "id": "33333333-3333-4333-8333-333333333333",
-      "name": "llm.gpt-4o-mini.chat", "parentQueryId": null,
+      "name": "llm.openai.gpt-4o-mini", "parentQueryId": null,
       "startTime": "2026-06-19T19:30:00.143Z", "endTime": "2026-06-19T19:30:00.155Z",
       "durationInMilliseconds": 12, "status": "ok", "error": null,
-      "metadata": { "model": "gpt-4o-mini", "tokensIn": 142, "tokensOut": 58 } }
+      "metadata": null,
+      "llm": { "provider": "openai", "model": "gpt-4o-mini", "tokens": { "input": 142, "output": 58 }, "costUsd": 0.000123 } }
   ]
 }
 ```

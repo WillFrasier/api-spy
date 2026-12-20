@@ -61,12 +61,9 @@
 // - The bracket ctx is reachable past endRequest() via a module-level
 //   reference so endRequest() is idempotent without a storage probe.
 import { randomUUID } from 'node:crypto'
-import { _activeContext } from './context.js'
-import { newQuery, finalizeQuery } from './queries.js'
-import { _store } from './index.js'
-import { emitRequestComplete } from './wsHandler.js'
-import { log } from './log.js'
-import { getStorage } from './context.js'
+import { _activeContext, getStorage, newContext, announceRequest } from './context.js'
+import { newQuery, finalizeQuery, popOpen } from './queries.js'
+import { finalizeRequest } from './request.js'
 
 /**
  * Begin a new instrumented query. Returns the query id; pass it to
@@ -121,8 +118,7 @@ export function end (id, opts = {}) {
       : { ...opts.metadata }
   }
   finalizeQuery(ctx, query, err ? 'error' : 'ok', err, startTimeMs)
-  const idx = ctx.openQueries.lastIndexOf(id)
-  if (idx >= 0) ctx.openQueries.splice(idx, 1)
+  popOpen(ctx, id)
 }
 
 /**
@@ -149,20 +145,15 @@ export function startRequest (opts = {}) {
   const id = (opts && typeof opts.id === 'string' && opts.id.length > 0)
     ? opts.id
     : randomUUID()
-  const startTimeMs = Date.now()
-  const ctx = {
-    id,
-    startTime: new Date(startTimeMs).toISOString(),
-    startTimeMs,
-    queries: [],
-    openQueries: [],
+  const ctx = newContext(id, {
     metadata: opts && opts.metadata ? { ...opts.metadata } : null,
     _bracket: { finalized: false }
-  }
+  })
   // Enter the shared run() ALS with the bracket ctx. From this point
   // onward _activeContext() / getRequestId() return this ctx, and any
   // nested run() correctly refuses to nest.
   getStorage().enterWith(ctx)
+  announceRequest(ctx)
   _lastBracketCtx = ctx
   return id
 }
@@ -194,61 +185,13 @@ export function endRequest (opts = {}) {
   if (ctx._bracket.finalized) return
   ctx._bracket.finalized = true
 
-  const endTimeMs = Date.now()
-  ctx.endTime = new Date(endTimeMs).toISOString()
-  ctx.durationInMilliseconds = endTimeMs - ctx.startTimeMs
-
   const err = opts && opts.error ? opts.error : null
   if (opts && opts.metadata && typeof opts.metadata === 'object') {
     ctx.metadata = ctx.metadata
       ? { ...ctx.metadata, ...opts.metadata }
       : { ...opts.metadata }
   }
-
-  // Mark any still-open queries as 'incomplete'.
-  for (const q of ctx.queries) {
-    if (q.endTime === null) {
-      const startTimeMs = Date.parse(q.startTime)
-      finalizeQuery(ctx, q, 'incomplete', null, startTimeMs)
-    }
-  }
-  ctx.openQueries.length = 0
-
-  // Aggregate status — same rules as express.js's finalizeAndSave.
-  const hasErroredChild = ctx.queries.some((q) => q && q.status === 'error')
-  const hasIncompleteChild = ctx.queries.some((q) => q && q.status === 'incomplete')
-  if (err) ctx.status = 'error'
-  else if (hasErroredChild) ctx.status = 'error'
-  else if (hasIncompleteChild) ctx.status = 'incomplete'
-  else ctx.status = 'ok'
-
-  if (err) {
-    ctx.error = {
-      name: err.name || 'Error',
-      message: String(err.message ?? err),
-      stack: typeof err.stack === 'string' ? err.stack : ''
-    }
-  } else {
-    ctx.error = null
-  }
-
-  try {
-    _store().save({
-      id: ctx.id,
-      startTime: ctx.startTime,
-      endTime: ctx.endTime,
-      durationInMilliseconds: ctx.durationInMilliseconds,
-      status: ctx.status,
-      error: ctx.error,
-      queries: ctx.queries
-    })
-  } catch (saveErr) {
-    log('warn', `failed to save request record id=${ctx.id}: ${saveErr.message}`)
-  }
-
-  try {
-    emitRequestComplete(ctx.id, ctx.status, ctx.durationInMilliseconds)
-  } catch { /* WS errors must not crash the request */ }
+  finalizeRequest(ctx, { err })
 
   // Clear the ALS scope so subsequent startRequest() / run() see no
   // active context. Node's ALS.exit() only works for run()-framed

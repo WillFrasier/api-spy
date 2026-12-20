@@ -19,16 +19,7 @@ import { newQuery, finalizeQuery, popOpen, runInQuery } from './queries.js'
  * @template T
  * @param {string} name
  * @param {() => T | Promise<T>} fn
- * @param {{
- *   metadata?: Record<string, unknown>,
- *   onResult?: (result: T) => Record<string, unknown> | null | undefined
- * }} [opts]
- *   onResult(result) — optional callback invoked after fn() resolves
- *   successfully. Its return value is merged into the query's metadata,
- *   so callers can record information that is only known after the call
- *   completes (e.g. LLM tokens / cost from the API response). Errors
- *   thrown by onResult are caught and ignored — they must never break
- *   the call. Not invoked if fn() throws.
+ * @param {{ metadata?: Record<string, unknown> }} [opts]
  * @returns {Promise<T>}
  */
 export async function track (name, fn, opts = {}) {
@@ -37,19 +28,6 @@ export async function track (name, fn, opts = {}) {
 
   try {
     const result = await runInQuery(ctx, query.id, fn)
-    // Allow the caller to merge post-call metadata (e.g. LLM tokens/cost).
-    if (opts && typeof opts.onResult === 'function') {
-      try {
-        const extra = opts.onResult(result)
-        if (extra && typeof extra === 'object') {
-          query.metadata = query.metadata
-            ? { ...query.metadata, ...extra }
-            : { ...extra }
-        }
-      } catch {
-        // onResult must never break the caller's flow.
-      }
-    }
     finalizeQuery(ctx, query, 'ok', null, startTimeMs)
     return result
   } catch (err) {

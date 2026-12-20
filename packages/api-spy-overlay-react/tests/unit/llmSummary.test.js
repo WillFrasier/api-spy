@@ -31,9 +31,9 @@ test('barSummary: LLM query with no usage and no cost shows just the model', () 
   assert.equal(barSummary(llmQuery({ tokens: { input: null, output: null, cacheRead: null, cacheWrite: null }, costUsd: null })), 'claude-haiku')
 })
 
-test('barSummary: legacy metadata convention still summarized', () => {
+test('llmView: token and cost metadata does not make a query an LLM call', () => {
   const q = { metadata: { provider: 'openai', model: 'gpt-4o', tokensIn: 10, tokensOut: 5, costUsd: 0.001 } }
-  assert.equal(barSummary(q), '10→5 tok · $0.0010')
+  assert.equal(llmView(q), null)
 })
 
 test('barSummary: non-LLM metadata falls back to key=value', () => {
