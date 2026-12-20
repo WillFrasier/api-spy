@@ -5,8 +5,11 @@
 // returns `{ requests: [{ id, startTime, status, queries, durationInMilliseconds }] }`
 // — the SDK's request records, as `store.list()` returns them; each response
 // replaces the list. A 401, 403 or 404 stops polling (not signed in, not
-// allowed, or the feature is off), so a locked-out viewer costs nothing.
+// allowed, or the feature is off), so a locked-out viewer costs nothing. Any other failed poll
+// means the host is unreachable: `connected` goes false and in-flight work is marked `lost`
+// (lib/connectionLoss.js) until a poll succeeds again.
 import { useEffect, useState } from 'react'
+import { markLost } from '../lib/connectionLoss.js'
 
 /**
  * @param {{ url?: string, intervalMs?: number, maxRequests?: number }} [opts]
@@ -16,6 +19,7 @@ export function useApiSpyPolling (opts = {}) {
   const { url, intervalMs = 1000 } = opts
   const maxRequests = opts.maxRequests || 50
   const [requests, setRequests] = useState([])
+  const [connected, setConnected] = useState(true)
 
   useEffect(() => {
     if (!url) return undefined
@@ -32,9 +36,17 @@ export function useApiSpyPolling (opts = {}) {
           const body = await res.json()
           if (!cancelled && body && Array.isArray(body.requests)) {
             setRequests(body.requests.slice(0, maxRequests))
+            setConnected(true)
           }
+        } else {
+          throw new Error(`poll failed: HTTP ${res.status}`)
         }
-      } catch { /* network blip: try again next tick */ }
+      } catch {
+        if (!cancelled) {
+          setConnected(false)
+          setRequests(rs => rs.map(r => markLost(r, Date.now())))
+        }
+      }
       if (!cancelled && !stop) timer = setTimeout(tick, intervalMs)
     }
 
@@ -45,5 +57,5 @@ export function useApiSpyPolling (opts = {}) {
     }
   }, [url, intervalMs, maxRequests])
 
-  return { requests }
+  return { requests, connected }
 }

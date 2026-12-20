@@ -16,7 +16,9 @@ export function ApiSpyOverlay ({ position = 'bottom-right', maxRequests = 50, pa
   const [isOpen, setIsOpen] = useState(false)
   const ws = useApiSpyWebSocket({ path, maxRequests, disabled: !!pollUrl })
   const polled = useApiSpyPolling({ url: pollUrl, intervalMs: pollIntervalMs, maxRequests })
-  const allRequests = pollUrl ? polled.requests : ws.requests
+  const transport = pollUrl ? polled : ws
+  const allRequests = transport.requests
+  const connected = transport.connected
   // "Clear" hides every request seen so far (client-side; works for both transports).
   const [clearedIds, setClearedIds] = useState(() => new Set())
   const requests = useMemo(
@@ -38,10 +40,11 @@ export function ApiSpyOverlay ({ position = 'bottom-right', maxRequests = 50, pa
 
   return (
     <div className={`api-spy-root api-spy-root--${position}`}>
-      {isOpen && <Panel requests={requests} onClear={clear} onClose={() => setIsOpen(false)} />}
+      {isOpen && <Panel requests={requests} connected={connected} onClear={clear} onClose={() => setIsOpen(false)} />}
       <Gliph
         count={count}
         errorCount={errorCount}
+        connected={connected}
         isOpen={isOpen}
         onClick={() => setIsOpen((o) => !o)}
       />

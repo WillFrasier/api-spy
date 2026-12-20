@@ -5,13 +5,21 @@
 //
 // State model:
 //   - requests: Map<requestId, { id, status, queries[], startTime } (the SDK's request record shape)>
-//   - selectedId: requestId | null
+//   - connected: false from the moment the connection is lost until it is re-established
 // Incoming WS messages dispatch updates; UI re-renders on state change.
-import { useEffect, useReducer, useRef } from 'react'
+//
+// Liveness: the server answers `ping` with `pong`. The overlay pings every PING_INTERVAL_MS and
+// treats STALE_AFTER_MS of silence as a dead connection (a half-open socket never fires `close`).
+// When the connection goes down, in-flight work is marked `lost` (lib/connectionLoss.js).
+import { useEffect, useReducer } from 'react'
 import { sortNewestFirst } from '../lib/requestTime.js'
 import { PENDING } from '../lib/status.js'
+import { markLost } from '../lib/connectionLoss.js'
 
 const DEFAULT_PATH = '/api/v1/apiSpyControl'
+const PING_INTERVAL_MS = 10000
+const STALE_AFTER_MS = 25000
+const MAX_RECONNECT_DELAY_MS = 30000
 
 /**
  * @param {{ path?: string, maxRequests?: number, disabled?: boolean }} [opts]
@@ -21,57 +29,69 @@ export function useApiSpyWebSocket (opts = {}) {
   const path = opts.path || DEFAULT_PATH
   const maxRequests = opts.maxRequests || 50
   const disabled = !!opts.disabled
-  const [state, dispatch] = useReducer(reducer, { requests: new Map(), order: [] })
-  const wsRef = useRef(null)
-  const reconnectAttemptsRef = useRef(0)
+  const [state, dispatch] = useReducer(reducer, { requests: new Map(), order: [], connected: true })
 
   useEffect(() => {
     if (disabled) return undefined
-    let cancelled = false
+    let ws = null
+    let beat = null
+    let retry = null
+    let attempts = 0
 
     function connect () {
-      if (cancelled) return
       const url = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${path}`
-      const ws = new WebSocket(url)
-      wsRef.current = ws
+      const socket = new WebSocket(url)
+      ws = socket
+      let lastHeardAt = Date.now()
 
-      ws.onopen = () => {
-        reconnectAttemptsRef.current = 0
+      // Drop this socket and schedule a reconnect. Safe to call more than once.
+      function down () {
+        if (ws !== socket) return
+        ws = null
+        clearInterval(beat)
+        socket.onopen = socket.onmessage = socket.onclose = null
+        socket.close()
+        dispatch({ type: 'connection', payload: { connected: false, at: Date.now() } })
+        // Exponential backoff: 500ms, 1s, 2s, ... capped
+        retry = setTimeout(connect, Math.min(MAX_RECONNECT_DELAY_MS, 500 * 2 ** attempts++))
       }
-      ws.onmessage = (event) => {
+
+      socket.onopen = () => {
+        attempts = 0
+        lastHeardAt = Date.now()
+        dispatch({ type: 'connection', payload: { connected: true } })
+        beat = setInterval(() => {
+          if (Date.now() - lastHeardAt > STALE_AFTER_MS) return down()
+          try { socket.send(JSON.stringify({ type: 'ping', t: Date.now() })) } catch { /* down() follows */ }
+        }, PING_INTERVAL_MS)
+      }
+      socket.onmessage = (event) => {
+        lastHeardAt = Date.now()
         let msg
         try { msg = JSON.parse(event.data) } catch { return }
-        if (msg.type === 'request-start') dispatch({ type: 'request-start', payload: msg })
-        else if (msg.type === 'query-start') dispatch({ type: 'query-start', payload: msg })
-        else if (msg.type === 'query') dispatch({ type: 'query', payload: msg })
-        else if (msg.type === 'request-complete') dispatch({ type: 'request-complete', payload: msg })
-        else if (msg.type === 'pong') { /* keepalive */ }
+        if (MESSAGE_TYPES.has(msg.type)) dispatch({ type: msg.type, payload: msg })
       }
-      ws.onerror = () => { /* close will follow */ }
-      ws.onclose = () => {
-        if (cancelled) return
-        // Exponential backoff: 500ms, 1s, 2s, ... capped at 30s
-        const delay = Math.min(30000, 500 * Math.pow(2, reconnectAttemptsRef.current))
-        reconnectAttemptsRef.current++
-        setTimeout(connect, delay)
-      }
+      socket.onerror = () => { /* close follows */ }
+      socket.onclose = down
     }
 
     connect()
     return () => {
-      cancelled = true
-      if (wsRef.current) {
-        wsRef.current.onclose = null
-        wsRef.current.close()
-      }
+      clearTimeout(retry)
+      clearInterval(beat)
+      if (ws) { ws.onclose = null; ws.close() }
     }
   }, [path, disabled])
 
   return {
     requests: sortNewestFirst(Array.from(state.requests.values())).slice(0, maxRequests),
+    connected: state.connected,
     dispatch
   }
 }
+
+// Server messages that map one-to-one onto reducer actions; `pong` only proves liveness.
+const MESSAGE_TYPES = new Set(['request-start', 'query-start', 'query', 'request-complete'])
 
 function upsertRequest (requests, requestId, startTime) {
   return requests.get(requestId) || { id: requestId, status: PENDING, queries: [], startTime: startTime ?? new Date().toISOString() }
@@ -88,6 +108,13 @@ function withQuery (queries, query) {
 }
 
 export function reducer (state, action) {
+  if (action.type === 'connection') {
+    const { connected, at } = action.payload
+    if (connected) return { ...state, connected: true }
+    const requests = new Map()
+    for (const [id, r] of state.requests) requests.set(id, markLost(r, at))
+    return { ...state, requests, connected: false }
+  }
   if (action.type === 'request-start') {
     const { requestId, startTime } = action.payload
     if (!requestId || state.requests.has(requestId)) return state
@@ -110,7 +137,7 @@ export function reducer (state, action) {
     const existing = upsertRequest(requests, requestId)
     requests.set(requestId, { ...existing, queries: withQuery(existing.queries, query) })
     const order = state.order.includes(requestId) ? state.order : [...state.order, requestId]
-    return { requests, order }
+    return { ...state, requests, order }
   }
   if (action.type === 'request-complete') {
     const { requestId, status, durationInMilliseconds } = action.payload

@@ -36,3 +36,24 @@ test('request-complete records the final status and duration', () => {
   const r = s.requests.get('r1')
   assert.equal(r.status, 'incomplete'); assert.equal(r.durationInMilliseconds, 5)
 })
+
+test('reducer: losing the connection marks in-flight work lost, and a later outcome replaces it', () => {
+  const at = Date.parse('2026-01-01T00:00:05.000Z')
+  let s = { requests: new Map(), order: [], connected: true }
+  s = reducer(s, { type: 'request-start', payload: { requestId: 'r1', startTime: '2026-01-01T00:00:00.000Z' } })
+  s = reducer(s, { type: 'query-start', payload: { requestId: 'r1', requestStartTime: '2026-01-01T00:00:00.000Z', query: { id: 'q1', name: 'llm.x', status: 'running', startTime: '2026-01-01T00:00:01.000Z' } } })
+  s = reducer(s, { type: 'connection', payload: { connected: false, at } })
+  const lost = s.requests.get('r1')
+  assert.equal(s.connected, false)
+  assert.equal(lost.status, 'lost')
+  assert.equal(lost.durationInMilliseconds, 5000)
+  assert.equal(lost.queries[0].status, 'lost')
+  assert.equal(lost.queries[0].durationInMilliseconds, 4000)
+
+  s = reducer(s, { type: 'connection', payload: { connected: true } })
+  assert.equal(s.connected, true)
+  s = reducer(s, { type: 'query', payload: { requestId: 'r1', query: { id: 'q1', name: 'llm.x', status: 'ok' } } })
+  s = reducer(s, { type: 'request-complete', payload: { requestId: 'r1', status: 'ok', durationInMilliseconds: 9000 } })
+  assert.equal(s.requests.get('r1').status, 'ok')
+  assert.equal(s.requests.get('r1').queries[0].status, 'ok')
+})

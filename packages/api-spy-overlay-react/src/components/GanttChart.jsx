@@ -8,7 +8,7 @@ import React, { useState, useEffect } from 'react'
 import { computeGanttLayout } from '../lib/computeGanttLayout.js'
 import { barSummary } from '../lib/llmSummary.js'
 import { barLabelPlacement } from '../lib/barLabel.js'
-import { RUNNING } from '../lib/status.js'
+import { RUNNING, LOST, STALLED_AFTER_MS } from '../lib/status.js'
 import { callKind } from '../lib/callKind.js'
 
 const ROW_HEIGHT = 26 // px per row: bar plus gap
@@ -55,6 +55,7 @@ export function GanttChart ({ queries, selectedId = null, onSelect }) {
           const summary = barSummary(q)
           const placement = barLabelPlacement(row)
           const titleParts = [`${row.name} — ${row.durationMs}ms`]
+          if (row.status === LOST) titleParts.push('outcome unknown: connection lost')
           if (summary) titleParts.push(summary)
           return (
             <div
@@ -77,6 +78,7 @@ export function GanttChart ({ queries, selectedId = null, onSelect }) {
               }}
               data-kind={callKind(q)}
               data-status={row.status}
+              data-stalled={row.status === RUNNING && row.durationMs > STALLED_AFTER_MS ? '' : undefined}
               title={titleParts.join(' · ')}
             >
               {placement === 'inside'

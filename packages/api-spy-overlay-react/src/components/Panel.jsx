@@ -12,9 +12,9 @@ import { usePanelGeometry } from '../hooks/usePanelGeometry.js'
 import { llmTotals, formatTokens, formatUsd } from '../lib/llmSummary.js'
 
 /**
- * @param {{ requests: Array<any>, onClose: () => void, onClear?: () => void }} props
+ * @param {{ requests: Array<any>, connected?: boolean, onClose: () => void, onClear?: () => void }} props
  */
-export function Panel ({ requests, onClose, onClear }) {
+export function Panel ({ requests, connected = true, onClose, onClear }) {
   const { geo, begin, move, end } = usePanelGeometry()
   const [selectedId, setSelectedId] = useState(requests[0]?.id ?? null)
   const [selectedQueryId, setSelectedQueryId] = useState(null)
@@ -50,6 +50,7 @@ export function Panel ({ requests, onClose, onClear }) {
           <button className="api-spy-panel__close" onClick={onClose} aria-label="close">×</button>
         </span>
       </div>
+      {!connected && <div className="api-spy-panel__offline" role="status">connection lost — showing the last known state, retrying…</div>}
       <div className="api-spy-panel__body">
         <div className="api-spy-panel__list">
           {requests.length === 0 && <div className="api-spy-panel__empty">no requests captured yet</div>}
