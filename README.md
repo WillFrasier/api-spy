@@ -149,6 +149,53 @@ apiSpy.wsHandler({ path: "/ws/debug" })(server);
 | `metadata` | `object`             | Arbitrary key-value data attached to the query record. Use for tags like `table` or `host`.                                                                                  |
 | `onResult` | `(result) => object` | Called with the return value of `fn`. Return an object of fields to merge into the query's metadata — useful for tagging a call with a value from its result, such as a row count. LLM calls use `trackLLM()`, not this. |
 
+### No WebSocket? Poll instead (`pollUrl`)
+
+Serverless hosts and Next.js route handlers can't hold a WebSocket. Give the overlay a JSON endpoint to poll instead:
+
+```jsx
+<ApiSpyOverlay pollUrl="/api/spy" pollIntervalMs={1000} />
+```
+
+The endpoint returns `{ requests: [...] }`, the SDK's request records. The built-in store has `list()` for this:
+
+```js
+app.get("/api/spy", (req, res) => {
+  res.json({ requests: apiSpy._store().list(50) });
+});
+```
+
+Polling shows requests once they finish. Calls still in flight appear only over the WebSocket. A 401, 403 or 404 from the endpoint stops polling (not signed in, or the feature is off). Any other failure counts as a lost connection, see below. A custom store needs its own `list(limit)` to be polled. Guard this endpoint like any debug route: records contain request and LLM payloads.
+
+### Overlay props
+
+| Prop | Default | Description |
+| --- | --- | --- |
+| `position` | `"bottom-right"` | Corner for the glyph: `bottom-right`, `bottom-left`, `top-right` or `top-left`. |
+| `maxRequests` | `50` | Requests kept in the list. |
+| `path` | `/api/v1/apiSpyControl` | WebSocket path. Must match `wsHandler({ path })`. |
+| `pollUrl` | none | Poll this JSON endpoint instead of opening a WebSocket. |
+| `pollIntervalMs` | `1000` | Polling interval. |
+
+### Using the panel
+
+Click the glyph to open the panel. Drag it by the header and resize it from any edge or corner; its position and size are remembered. **Clear** hides everything received so far. Each request shows dots for the kinds of calls it made (database, HTTP, LLM, browser, cache, search, other). The timeline on the right colours bars the same way. Click a bar for details.
+
+### Statuses
+
+| Status | Meaning |
+| --- | --- |
+| `pending` | The request has started and not finished. |
+| `running` | A call is in flight. A call running over 60 s is drawn dimmed and slow, never failed. |
+| `ok` | Finished without error. |
+| `error` | A call threw, or the response status was 400 or higher. |
+| `incomplete` | The request finished while a call was still unsettled, for example a fire-and-forget promise. |
+| `lost` | Overlay only. The connection dropped before the outcome was known. If the server later reports it, the real status replaces `lost`. |
+
+### Connection loss
+
+Over the WebSocket the overlay pings every 10 s and treats 25 s of silence as a dead connection, then reconnects with backoff. Over polling, a failed poll counts as lost. While disconnected the panel shows a banner, the glyph dims, and anything in flight is marked `lost`. The server already answers `ping` with `pong`; nothing to configure.
+
 ## Troubleshooting
 
 **I don't see the glyph.**

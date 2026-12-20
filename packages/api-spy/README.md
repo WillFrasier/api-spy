@@ -76,7 +76,8 @@ and may change between minor versions.
 | `getRequestId()` | Returns the current request's UUID, or `null` if called outside a `run()` context. |
 | `track(name, fn, { metadata? })` | Wrap `fn` in a recorded `Query`. Resolves to `fn`'s return value. Records `name`, ISO start/end times, wall-clock `durationInMilliseconds`, `status` (`'ok' \| 'error'`), `error` (name/message/stack when status is `'error'`), and optional `metadata`. If `fn` throws, the error is captured on the query and re-thrown to the caller. |
 | `expressMiddleware()` | Express middleware: opens a request context, sets `X-ApiSpy-RequestId` on the response, waits for `'finish'` or `'close'`, then saves the assembled record. Handler errors propagate to `next(err)` unchanged. |
-| `createInMemoryStore({ capacity? })` | Build a new LRU-capped in-memory store. Default capacity `1000`. Each call returns a fresh store. |
+| `createInMemoryStore({ capacity? })` | Build a new LRU-capped in-memory store. Default capacity `1000`. Each call returns a fresh store. Has `save`, `get`, `list(limit?)` (newest first), `size` and `dispose`. |
+| `wsHandler({ path? })(server)` | Attach the live WebSocket endpoint to an `http.Server`. Needs the `ws` package. |
 | `init({ store?, llm? })` | Swap the global store and/or set LLM options (`{ capturePayloads, maxPayloadBytes, pricing }`). Call once at boot. Idempotent. |
 | `wrapLLM(client, { provider? })` | Patch an Anthropic or OpenAI-compatible SDK client so every `messages.create` / `chat.completions.create` call is recorded as an LLM query. Returns the same client. |
 | `trackLLM(name, fn, { provider, model, request? })` | Like `track()`, for LLM calls you make without an SDK client. Reads usage, model and finish reason from the Anthropic- or OpenAI-shaped result. |
@@ -111,7 +112,7 @@ Streams are recorded when fully read. Spec: `specs/004-llm-calls/spec.md`.
 
 ### Custom stores
 
-Any object with `save(record)` and `get(id)` methods works. The contract
+Any object with `save(record)` and `get(id)` methods works. Add `list(limit)` (newest first) if you want to serve the overlay's `pollUrl` transport from it. The contract
 of `save` is: store under `record.id`; on capacity pressure, evict any
 record. The contract of `get` is: return the record or `undefined`.
 

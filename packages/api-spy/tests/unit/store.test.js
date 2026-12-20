@@ -115,3 +115,16 @@ test('createInMemoryStore(): default capacity is 1000', async () => {
   store.save(make(1000))
   assert.equal(store.get('id-0'), undefined, 'id-0 must be evicted at 1001 inserts')
 })
+test('createInMemoryStore(): list() returns records newest first, honours the limit, and does not bump recency', async () => {
+  const { createInMemoryStore } = await import('../../src/store.js')
+  const store = createInMemoryStore({ capacity: 3 })
+  for (const id of ['a', 'b', 'c']) store.save({ id, startTime: '2026-06-19T00:00:00.000Z', status: 'ok', queries: [] })
+
+  assert.deepEqual(store.list().map(r => r.id), ['c', 'b', 'a'])
+  assert.deepEqual(store.list(2).map(r => r.id), ['c', 'b'])
+  assert.deepEqual(store.list(0), [])
+
+  // list() must not have bumped 'a': saving a 4th record still evicts it.
+  store.save({ id: 'd', startTime: '2026-06-19T00:00:00.000Z', status: 'ok', queries: [] })
+  assert.equal(store.get('a'), undefined)
+})

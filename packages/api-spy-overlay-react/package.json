@@ -1,14 +1,17 @@
 {
   "name": "api-spy-overlay-react",
-  "version": "0.1.0",
-  "description": "In-page debug overlay for api-spy: draggable glyph + live Gantt chart, driven by WebSocket events from the SDK.",
+  "version": "1.0.0",
+  "description": "In-page debug overlay for api-spy: a draggable panel with a live call timeline (Gantt chart), fed by WebSocket or HTTP polling.",
   "type": "module",
   "main": "./src/index.js",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./styles.css": "./src/styles.css"
   },
   "files": [
-    "src/"
+    "src/",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node --test --test-reporter=spec 'tests/unit/**/*.test.js'",
@@ -32,5 +35,8 @@
   },
   "peerDependencies": {
     "react": ">=18.0.0"
-  }
+  },
+  "sideEffects": [
+    "*.css"
+  ]
 }
