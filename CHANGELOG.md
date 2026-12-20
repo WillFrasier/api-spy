@@ -1,0 +1,26 @@
+# Changelog
+
+Versions follow semver. `api-spy` and `api-spy-overlay-react` are released together.
+
+## api-spy 2.0.0 / api-spy-overlay-react 1.0.0
+
+`api-spy` 1.x was an earlier, unrelated implementation (2022). 2.0.0 is a rewrite; there is no upgrade path from 1.x. `api-spy-overlay-react` is published for the first time.
+
+### Breaking (against the unreleased 0.1.0 line)
+
+- **One way to record LLM calls.** Use `trackLLM(name, fn, { provider, model })` or `wrapLLM(client)`. The `track()` `metadata` + `onResult` convention for tokens and cost is gone; `onResult` remains for tagging a call with a value from its result.
+- **Request lifecycle.** Requests and calls now have a live state. Calls report `running` until they finish; a request that ends while a call is unsettled is `incomplete`, not `ok`.
+- **WebSocket protocol.** The server now sends `request-start` and `query-start` before `query` and `request-complete`. Clients that only handle the old two messages still work but won't show in-flight work.
+
+### Added
+
+- `createInMemoryStore().list(limit?)`, newest first, to serve the overlay's polling transport.
+- Overlay: `pollUrl` and `pollIntervalMs` props (HTTP polling for hosts without WebSocket).
+- Overlay: draggable, edge-resizable, themed panel; position and size persist. Clear button, latest-request marker and timestamps, per-kind call dots, request method and route labels.
+- Overlay: live in-flight calls, and a `lost` state with a "connection lost" banner when the connection drops. A ping every 10 s detects half-open connections. A call running over 60 s is drawn as stalled, never failed.
+- LLM calls: provider, model, tokens, cost and optional payloads, shown in the overlay (spec `specs/004-llm-calls`).
+
+### Notes
+
+- Polling shows requests after they finish; in-flight calls need the WebSocket.
+- The server answers the overlay's `ping` with `pong`. No configuration.

@@ -25,6 +25,7 @@ const DEFAULT_CAPACITY = 1000
  * @typedef {Object} Store
  * @property {(record: RequestRecord) => void} save
  * @property {(id: string) => (RequestRecord|undefined)} get
+ * @property {(limit?: number) => RequestRecord[]} [list] Newest first. Needed only to serve the overlay's `pollUrl` transport.
  * @property {() => void} [dispose]
  */
 
@@ -65,6 +66,10 @@ export function createInMemoryStore (opts = {}) {
       map.delete(id)
       map.set(id, value)
       return value
+    },
+    // Newest first. Reads without bumping recency: a poller must not keep old records alive.
+    list (limit = map.size) {
+      return Array.from(map.values()).reverse().slice(0, Math.max(0, limit))
     },
     size () { return map.size },
     dispose () { map.clear() }
