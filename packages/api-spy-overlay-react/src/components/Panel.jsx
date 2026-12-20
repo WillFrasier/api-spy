@@ -4,6 +4,7 @@
 import React, { useState } from 'react'
 import { GanttChart } from './GanttChart.jsx'
 import { QueryDetail } from './QueryDetail.jsx'
+import { shortRequestLabel } from '../lib/requestLabel.js'
 import { llmTotals, formatTokens, formatUsd } from '../lib/llmSummary.js'
 
 /**
@@ -40,6 +41,7 @@ export function Panel ({ requests, onClose }) {
                 className={`api-spy-request api-spy-request--${r.status} ${r.id === selected?.id ? 'api-spy-request--selected' : ''}`}
                 onClick={() => selectRequest(r.id)}
               >
+                {r.label && <span className="api-spy-request__label">{shortRequestLabel(r.label)}</span>}
                 <span className="api-spy-request__id">{r.id.slice(0, 8)}</span>
                 <span className="api-spy-request__count">{r.queries.length} {r.queries.length === 1 ? 'call' : 'calls'}</span>
                 <span className={`api-spy-request__status api-spy-request__status--${r.status}`}>{r.status}</span>
@@ -53,6 +55,7 @@ export function Panel ({ requests, onClose }) {
           {selected ? (
             <>
               <div className="api-spy-panel__detail-header">
+                {selected.label && <span className="api-spy-panel__detail-label">{selected.label}</span>}
                 <span className="api-spy-panel__detail-id">{selected.id}</span>
                 <span className={`api-spy-panel__detail-status api-spy-panel__detail-status--${selected.status}`}>{selected.status}</span>
                 {selected.durationInMilliseconds != null && <span className="api-spy-panel__detail-duration">{selected.durationInMilliseconds}ms total</span>}

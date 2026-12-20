@@ -7,6 +7,7 @@
 import React from 'react'
 import { computeGanttLayout } from '../lib/computeGanttLayout.js'
 import { barSummary } from '../lib/llmSummary.js'
+import { barLabelPlacement } from '../lib/barLabel.js'
 
 /**
  * @param {{ queries: import('../lib/computeGanttLayout.js').Query[],
@@ -26,6 +27,7 @@ export function GanttChart ({ queries, selectedId = null, onSelect }) {
         {layout.rows.map((row, i) => {
           const q = byId.get(row.queryId) || {}
           const summary = barSummary(q)
+          const placement = barLabelPlacement(row)
           const titleParts = [`${row.name} — ${row.durationMs}ms`]
           if (summary) titleParts.push(summary)
           return (
@@ -39,6 +41,7 @@ export function GanttChart ({ queries, selectedId = null, onSelect }) {
                 'api-spy-gantt__bar',
                 `api-spy-gantt__bar--${row.status}`,
                 q.llm && row.status === 'ok' ? 'api-spy-gantt__bar--llm' : '',
+                placement !== 'inside' ? 'api-spy-gantt__bar--narrow' : '',
                 row.queryId === selectedId ? 'api-spy-gantt__bar--selected' : ''
               ].filter(Boolean).join(' ')}
               style={{
@@ -50,11 +53,22 @@ export function GanttChart ({ queries, selectedId = null, onSelect }) {
               }}
               title={titleParts.join(' · ')}
             >
-              <span className="api-spy-gantt__label">{row.name}</span>
-              <span className="api-spy-gantt__bar-right">
-                {summary && <span className="api-spy-gantt__bar-summary">{summary}</span>}
-                <span className="api-spy-gantt__duration">{row.durationMs}ms</span>
-              </span>
+              {placement === 'inside'
+                ? (
+                  <>
+                    <span className="api-spy-gantt__label">{row.name}</span>
+                    <span className="api-spy-gantt__bar-right">
+                      {summary && <span className="api-spy-gantt__bar-summary">{summary}</span>}
+                      <span className="api-spy-gantt__duration">{row.durationMs}ms</span>
+                    </span>
+                  </>
+                  )
+                : (
+                  <span className={`api-spy-gantt__outside api-spy-gantt__outside--${placement}`}>
+                    <span className="api-spy-gantt__label">{row.name}</span>
+                    <span className="api-spy-gantt__duration">{row.durationMs}ms</span>
+                  </span>
+                  )}
             </div>
           )
         })}
