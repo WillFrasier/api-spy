@@ -7,6 +7,18 @@ import { ApiSpyOverlay } from 'api-spy-overlay-react'
 
 // Buttons are grouped by what they demonstrate, so the page is readable
 // at a glance as more scenarios get added.
+// Overlay settings, chosen on the page and kept in the URL (?theme=light&transport=poll) so a
+// setup can be shared or reloaded. The stream is the default, with polling as its fallback.
+const TRANSPORTS = {
+  stream: { label: 'event stream', props: { streamUrl: '/api/v1/apiSpyStream', pollUrl: '/api/v1/apiSpyRequests' } },
+  poll: { label: 'polling', props: { pollUrl: '/api/v1/apiSpyRequests' } },
+  ws: { label: 'WebSocket', props: {} }
+}
+const THEMES = ['dark', 'light', 'auto']
+
+const query = new URLSearchParams(window.location.search)
+const pick = (name, allowed, fallback) => (allowed.includes(query.get(name)) ? query.get(name) : fallback)
+
 const SECTIONS = [
   {
     heading: 'Basic shapes',
@@ -62,6 +74,15 @@ function DemoApp () {
   const [status, setStatus] = useState('idle')
   const [out, setOut] = useState('click a button to make a request')
   const [busyUrl, setBusyUrl] = useState(null)
+  const [theme, setTheme] = useState(() => pick('theme', THEMES, 'dark'))
+  const [transport, setTransport] = useState(() => pick('transport', Object.keys(TRANSPORTS), 'stream'))
+
+  const choose = (name, setter) => (e) => {
+    setter(e.target.value)
+    const next = new URLSearchParams(window.location.search)
+    next.set(name, e.target.value)
+    window.history.replaceState(null, '', `?${next}`)
+  }
 
   const onHit = async (url) => {
     if (busyUrl) return
@@ -90,10 +111,24 @@ function DemoApp () {
         <h1>api-spy demo</h1>
         <p>
           This page is a normal React app. The <code>&lt;ApiSpyOverlay /&gt;</code> mounts
-          itself in the bottom-right corner, opens a WebSocket to{' '}
-          <code>/api/v1/apiSpyControl</code>, and shows a Gantt chart filling in as your
-          server-side calls complete.
+          itself in the bottom-right corner, connects to the server's live feed, and shows a
+          Gantt chart filling in as your server-side calls complete.
         </p>
+
+        <div className="settings">
+          <label>
+            overlay theme
+            <select value={theme} onChange={choose('theme', setTheme)}>
+              {THEMES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </label>
+          <label>
+            live feed
+            <select value={transport} onChange={choose('transport', setTransport)}>
+              {Object.entries(TRANSPORTS).map(([id, { label }]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+        </div>
 
         {SECTIONS.map((section) => (
           <React.Fragment key={section.heading}>
@@ -118,7 +153,8 @@ function DemoApp () {
         </div>
         <pre>{out}</pre>
       </main>
-      <ApiSpyOverlay position="bottom-right" theme={new URLSearchParams(window.location.search).get('theme') ?? undefined} />
+      {/* key: a new feed starts a clean overlay */}
+      <ApiSpyOverlay key={transport} position="bottom-right" theme={theme} {...TRANSPORTS[transport].props} />
     </>
   )
 }

@@ -8,21 +8,16 @@
 //   SDK core stays zero-dep. Calling wsHandler() without 'ws' installed
 //   throws a helpful error at the time the server is wired up.
 // - One WebSocketServer per http.Server, attached on `upgrade` events.
-// - A module-level subscriber Set is updated via the onQuery hook
-//   (composed in this file).
-// - The expressMiddleware emits `request-complete` for every request.
+// - Each connection subscribes to the shared broadcast (broadcast.js).
 //
 // Usage:
 //   const server = createServer(app)
 //   apiSpy.wsHandler({ path: '/api/v1/apiSpyControl' })(server)
 //   server.listen(3000)
 
-import { setOnQuery, setOnQueryStart } from './onQuery.js'
+import { installBroadcastHooks, subscribe } from './broadcast.js'
 
 const DEFAULT_PATH = '/api/v1/apiSpyControl'
-
-/** @type {Set<any>} */
-const subscribers = new Set()
 
 /** Cached reference to the `ws` module so we only dynamic-import once. */
 let _wsModule = null
@@ -47,16 +42,6 @@ async function loadWs () {
   return _wsLoadPromise
 }
 
-function broadcast (payload) {
-  if (subscribers.size === 0) return
-  const msg = JSON.stringify(payload)
-  for (const ws of subscribers) {
-    if (ws.readyState === 1 /* OPEN */) {
-      try { ws.send(msg) } catch { /* socket may be mid-close */ }
-    }
-  }
-}
-
 /**
  * Returns a function that attaches a WebSocket server to the given
  * http.Server. This is the seam the spec describes as
@@ -69,21 +54,7 @@ function broadcast (payload) {
 export function wsHandler (opts = {}) {
   const path = opts.path || DEFAULT_PATH
 
-  // Install the onQuery broadcasters once.
-  setOnQuery((ctx, query) => {
-    broadcast({ type: 'query', requestId: ctx?.id ?? null, query })
-  })
-  // A call has started and not finished yet. Sent as a plain copy: the live query object
-  // keeps changing after this point.
-  setOnQueryStart((ctx, query) => {
-    if (!ctx) return
-    broadcast({
-      type: 'query-start',
-      requestId: ctx.id,
-      requestStartTime: ctx.startTime,
-      query: { ...query }
-    })
-  })
+  installBroadcastHooks()
 
   return async function attachWebSocketServer (httpServer) {
     if (!httpServer || typeof httpServer.on !== 'function') {
@@ -106,8 +77,11 @@ export function wsHandler (opts = {}) {
     })
 
     wss.on('connection', (clientWs) => {
-      subscribers.add(clientWs)
-      clientWs.on('close', () => subscribers.delete(clientWs))
+      const unsubscribe = subscribe((message) => {
+        if (clientWs.readyState !== 1 /* OPEN */) return
+        try { clientWs.send(message) } catch { /* socket may be mid-close */ }
+      })
+      clientWs.on('close', unsubscribe)
       clientWs.on('error', () => { /* close will follow */ })
 
       clientWs.on('message', (data) => {
@@ -119,31 +93,4 @@ export function wsHandler (opts = {}) {
       })
     })
   }
-}
-
-/**
- * Send a `request-start` message so a request shows as pending before its first call
- * finishes. Called when a request context is created.
- * @param {{ id: string, startTime: string }} ctx
- */
-export function emitRequestStart (ctx) {
-  broadcast({ type: 'request-start', requestId: ctx.id, startTime: ctx.startTime })
-}
-
-/**
- * Send a `request-complete` message to all subscribers. Called by
- * finalizeRequest after saving the request record.
- * @param {string} requestId
- * @param {('ok'|'error'|'incomplete')} status
- * @param {number} durationInMilliseconds
- */
-export function emitRequestComplete (requestId, status, durationInMilliseconds) {
-  broadcast({ type: 'request-complete', requestId, status, durationInMilliseconds })
-}
-
-/**
- * Test-only: clear all subscribers.
- */
-export function _resetSubscribersForTests () {
-  subscribers.clear()
 }

@@ -7,6 +7,7 @@ import { createInMemoryStore } from './store.js'
 import { _activeContext } from './context.js'
 import { setOnQuery, _reset as _resetOnQueryForTests } from './onQuery.js'
 import { setLLMOptions } from './llm.js'
+import { createStreamHandler, createNodeStreamHandler } from './streamHandler.js'
 
 export { run, getRequestId, _activeContext } from './context.js'
 export { track } from './track.js'
@@ -56,7 +57,25 @@ export function _store_get () {
 // Re-export as `_store` for ergonomics — the demo uses `apiSpy._store()`.
 export { _store_get as _store }
 
-export { wsHandler, emitRequestComplete } from './wsHandler.js'
+export { wsHandler } from './wsHandler.js'
+export { emitRequestComplete } from './broadcast.js'
+
+/**
+ * Server-Sent Events endpoint for the overlay's `streamUrl`: live calls plus finished
+ * requests, over one HTTP response. Returns a `(Request) => Response` function.
+ * @param {{ heartbeatMs?: number }} [opts]
+ */
+export function streamHandler (opts = {}) {
+  return createStreamHandler({ ...opts, getStore: _store_get })
+}
+
+/**
+ * Same stream as `streamHandler`, as a Node `(req, res)` handler for Express or `http`.
+ * @param {{ heartbeatMs?: number }} [opts]
+ */
+export function nodeStreamHandler (opts = {}) {
+  return createNodeStreamHandler({ ...opts, getStore: _store_get })
+}
 
 // Test-only escape hatch for clearing the onQuery hook between tests.
 export { _resetOnQueryForTests }

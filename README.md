@@ -5,7 +5,7 @@ _Goal_: Understand and visualize the calls your API makes so that you can diagno
 - An Express middleware + `track()` helper that allows you to instrument any call your server makes to external services. Database calls, HTTP calls, LLM calls, etc.
 - A React component (`<ApiSpyOverlay />`) that floats in the corner of the page and shows the call graph as it fills in.
 
-![api-spy overlay](./api-spy.png)
+![api-spy overlay: a request waterfall across browser, database and LLM calls](./api-spy.png)
 
 ## Install
 
@@ -149,9 +149,31 @@ apiSpy.wsHandler({ path: "/ws/debug" })(server);
 | `metadata` | `object`             | Arbitrary key-value data attached to the query record. Use for tags like `table` or `host`.                                                                                  |
 | `onResult` | `(result) => object` | Called with the return value of `fn`. Return an object of fields to merge into the query's metadata — useful for tagging a call with a value from its result, such as a row count. LLM calls use `trackLLM()`, not this. |
 
-### No WebSocket? Poll instead (`pollUrl`)
+### No WebSocket? Stream with Server-Sent Events (`streamUrl`)
 
-Serverless hosts and Next.js route handlers can't hold a WebSocket. Give the overlay a JSON endpoint to poll instead:
+Next.js route handlers and most serverless hosts can't take a WebSocket upgrade. Server-Sent Events need none: one long-lived HTTP response carries the same live events, in-flight calls included, and the Network tab shows a single `api-spy` row instead of a poll every second. No extra package needed.
+
+```js
+// Next.js route handler: app/api/spy/stream/route.js
+import * as apiSpy from "api-spy";
+export const dynamic = "force-dynamic";
+export const GET = apiSpy.streamHandler(); // (Request) => Response
+```
+
+```js
+// Express or plain http
+app.get("/api/spy/stream", apiSpy.nodeStreamHandler()); // mount it before expressMiddleware()
+```
+
+```jsx
+<ApiSpyOverlay streamUrl="/api/spy/stream" />
+```
+
+The stream sends the finished requests first, then live events and a heartbeat every 10 s. The browser reconnects by itself; the overlay marks in-flight work `lost` meanwhile, as with the WebSocket. If the server refuses the stream (401, 403, 404), the overlay falls back to `pollUrl` when you also pass one. The handlers don't check who is asking: wrap them in your own auth. Streams are for local and long-running servers; hosts that cut long responses (some serverless platforms) should use `pollUrl`.
+
+### Or poll (`pollUrl`)
+
+Give the overlay a JSON endpoint to poll instead:
 
 ```jsx
 <ApiSpyOverlay pollUrl="/api/spy" pollIntervalMs={1000} />
@@ -165,7 +187,7 @@ app.get("/api/spy", (req, res) => {
 });
 ```
 
-Polling shows requests once they finish. Calls still in flight appear only over the WebSocket. A 401, 403 or 404 from the endpoint stops polling (not signed in, or the feature is off). Any other failure counts as a lost connection, see below. A custom store needs its own `list(limit)` to be polled. Guard this endpoint like any debug route: records contain request and LLM payloads.
+Polling pauses while the tab is hidden and slows down while nothing changes. It shows requests once they finish; calls still in flight appear only over the WebSocket or the stream. A 401, 403 or 404 from the endpoint stops polling (not signed in, or the feature is off). Any other failure counts as a lost connection, see below. A custom store needs its own `list(limit)` to be polled. Guard this endpoint like any debug route: records contain request and LLM payloads.
 
 ### Overlay props
 
@@ -174,7 +196,8 @@ Polling shows requests once they finish. Calls still in flight appear only over 
 | `position` | `"bottom-right"` | Corner for the glyph: `bottom-right`, `bottom-left`, `top-right` or `top-left`. |
 | `maxRequests` | `50` | Requests kept in the list. |
 | `path` | `/api/v1/apiSpyControl` | WebSocket path. Must match `wsHandler({ path })`. |
-| `pollUrl` | none | Poll this JSON endpoint instead of opening a WebSocket. |
+| `streamUrl` | none | Server-Sent Events endpoint, used instead of the WebSocket. |
+| `pollUrl` | none | Poll this JSON endpoint instead of opening a WebSocket. Also the fallback when `streamUrl` is refused. |
 | `pollIntervalMs` | `1000` | Polling interval. |
 | `theme` | `"dark"` | `"dark"`, `"light"`, or `"auto"` to follow the operating system. |
 
