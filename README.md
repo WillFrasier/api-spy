@@ -176,10 +176,11 @@ Polling shows requests once they finish. Calls still in flight appear only over 
 | `path` | `/api/v1/apiSpyControl` | WebSocket path. Must match `wsHandler({ path })`. |
 | `pollUrl` | none | Poll this JSON endpoint instead of opening a WebSocket. |
 | `pollIntervalMs` | `1000` | Polling interval. |
+| `theme` | `"dark"` | `"dark"`, `"light"`, or `"auto"` to follow the operating system. |
 
 ### Using the panel
 
-Click the glyph to open the panel. Drag it by the header and resize it from any edge or corner; its position and size are remembered. **Clear** hides everything received so far. Each request shows dots for the kinds of calls it made (database, HTTP, LLM, browser, cache, search, other). The timeline on the right colours bars the same way. Click a bar for details.
+Click the glyph to open the panel. Drag it by the header and resize it from any edge or corner; its position and size are remembered. **Clear** hides everything received so far. Each request shows dots for the kinds of calls it made (database, HTTP, LLM, browser, cache, search, other). The timeline on the right colours bars the same way. Click a bar for details. **Copy**, next to the request title, puts the whole request on the clipboard as JSON, ready to paste into a bug report or an AI chat.
 
 ### Statuses
 
