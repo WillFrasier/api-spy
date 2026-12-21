@@ -20,7 +20,7 @@ Versions follow semver. `api-spy` and `api-spy-overlay-react` are released toget
 - Overlay: draggable, edge-resizable, themed panel; position and size persist. Clear button, latest-request marker and timestamps, per-kind call dots, request method and route labels.
 - Overlay: live in-flight calls, and a `lost` state with a "connection lost" banner when the connection drops. A ping every 10 s detects half-open connections. A call running over 60 s is drawn as stalled, never failed.
 - Overlay: `theme` prop (`dark`, `light`, `auto`), and a layered, softer panel shadow.
-- Overlay: the request, response and metadata sections in the call detail remember whether you opened them.
+- Overlay: the request, response and metadata sections share one open/closed setting, remembered across calls, requests and reloads. Each has a copy button in its top-right corner, and the panel shadow is softer.
 - Demo app: theme and live-feed (stream, polling, WebSocket) pickers on the page; the choice is kept in the URL.
 - Overlay: drag the splitter between the request list and the detail to resize the list; the width is remembered.
 - Overlay: a **copy** button next to the request title copies the request as JSON (the SDK's request record, the same shape `pollUrl` returns).

@@ -46,10 +46,10 @@
   /* elevation: a hairline ring, then soft shadows from tight to wide */
   --spy-shadow-panel:
     0 0 0 1px rgba(255, 255, 255, 0.06),
-    0 1px 2px rgba(0, 0, 0, 0.4),
-    0 8px 16px rgba(0, 0, 0, 0.3),
-    0 24px 48px -8px rgba(0, 0, 0, 0.55),
-    0 48px 96px -16px rgba(0, 0, 0, 0.5);
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    0 8px 16px rgba(0, 0, 0, 0.15),
+    0 24px 48px -8px rgba(0, 0, 0, 0.28),
+    0 48px 96px -16px rgba(0, 0, 0, 0.25);
   --spy-shadow-gliph: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.35);
   --spy-shadow-gliph-hover: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 24px rgba(0, 0, 0, 0.5);
   --llm-text: color-mix(in srgb, var(--spy-kind-llm) 60%, var(--spy-contrast));
@@ -86,10 +86,10 @@
   --spy-color-scheme: light;
   --spy-shadow-panel:
     0 0 0 1px rgba(15, 23, 42, 0.06),
-    0 1px 2px rgba(15, 23, 42, 0.06),
-    0 8px 16px rgba(15, 23, 42, 0.06),
-    0 24px 48px -8px rgba(15, 23, 42, 0.14),
-    0 48px 96px -16px rgba(15, 23, 42, 0.16);
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 8px 16px rgba(15, 23, 42, 0.03),
+    0 24px 48px -8px rgba(15, 23, 42, 0.07),
+    0 48px 96px -16px rgba(15, 23, 42, 0.08);
   --spy-shadow-gliph: 0 1px 2px rgba(15, 23, 42, 0.08), 0 6px 16px rgba(15, 23, 42, 0.12);
   --spy-shadow-gliph-hover: 0 2px 4px rgba(15, 23, 42, 0.1), 0 12px 24px rgba(15, 23, 42, 0.18);
 }
@@ -223,10 +223,11 @@
 }
 .api-spy-panel__close:hover { color: var(--spy-text-strong); }
 .api-spy-button {
-  background: transparent; border: 1px solid var(--spy-border-strong); border-radius: 4px;
+  --button-bg: transparent;
+  background: var(--button-bg); border: 1px solid var(--spy-border-strong); border-radius: 4px;
   color: var(--spy-text-muted); font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer;
 }
-.api-spy-button:hover:not(:disabled) { color: var(--spy-text-strong); border-color: var(--spy-text-faint); }
+.api-spy-button:hover:not(:disabled) { background: var(--button-bg); color: var(--spy-text-strong); border-color: var(--spy-text-faint); } /* background restated so a host page's `button:hover` can't win */
 .api-spy-button:disabled { opacity: 0.4; cursor: default; }
 .api-spy-button[data-state="copied"] { color: var(--spy-status-ok); border-color: var(--spy-status-ok); }
 .api-spy-button[data-state="failed"] { color: var(--spy-status-error); border-color: var(--spy-status-error); }
@@ -280,10 +281,11 @@
   flex-direction: column;
   gap: 3px;
   width: 100%;
-  padding: 7px 10px 7px 12px;
+  padding: 7px 10px 7px 13px;
   background: transparent;
   border: none;
-  border-left: 2px solid transparent;
+  border-radius: 0; /* square, so the left marker is a straight line */
+  border-left: 1px solid transparent;
   border-bottom: 1px solid var(--spy-bg-raised);
   color: var(--spy-text);
   cursor: pointer;
@@ -291,21 +293,20 @@
   font: inherit;
 }
 .api-spy-request:hover { background: var(--spy-bg-raised); }
-.api-spy-request--selected { background: var(--spy-bg-selected); }
-.api-spy-request--latest { border-left-color: var(--spy-accent); }
-.api-spy-request[data-status="error"] { border-left-color: var(--status); }
+.api-spy-request--selected { background: var(--spy-bg-selected); border-left-color: var(--spy-accent); }
 .api-spy-request__top, .api-spy-request__meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .api-spy-request__label {
   flex: 1; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--spy-text-strong); font-weight: 600; font-size: 11px;
 }
-.api-spy-request__kinds { display: inline-flex; gap: 3px; flex-shrink: 0; }
+.api-spy-request__kinds { display: inline-flex; flex-shrink: 0; }
 .api-spy-request__stats { color: var(--spy-text-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .api-spy-request__time { color: var(--spy-text-faint); font-size: 10px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .api-spy-request--latest .api-spy-request__time { color: var(--spy-accent-soft); }
 .api-spy-request__cost { color: var(--llm-text); font-size: 11px; }
 .api-spy-kind { width: 7px; height: 7px; border-radius: 50%; background: var(--kind); }
+.api-spy-request__kinds .api-spy-kind + .api-spy-kind { margin-left: -2px; box-shadow: -1px 0 0 var(--spy-bg-sunken); } /* overlap to save width; a hairline keeps neighbours apart */
 
 /* ---------- Detail header ---------- */
 
@@ -400,6 +401,8 @@
 .api-spy-detail__error { color: var(--spy-status-error); }
 .api-spy-detail__payload { margin-top: 8px; }
 .api-spy-detail__payload summary { cursor: pointer; color: var(--spy-text-muted); }
+.api-spy-detail__code { position: relative; }
+.api-spy-detail__copy { position: absolute; top: 12px; right: 6px; --button-bg: var(--spy-bg-code); }
 .api-spy-detail__payload pre {
   margin: 6px 0 0;
   max-height: 240px;

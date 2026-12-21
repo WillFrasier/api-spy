@@ -6,6 +6,7 @@
 import React from 'react'
 import { llmView, formatTokens, formatUsd } from '../lib/llmSummary.js'
 import { useStoredFlag } from '../hooks/useStoredFlag.js'
+import { CopyButton } from './CopyButton.jsx'
 
 function formatTime (iso) {
   if (!iso) return '–'
@@ -23,16 +24,21 @@ function Row ({ label, children }) {
   )
 }
 
-// Open or closed is remembered per section ("request", "response", "metadata").
+// One open/closed setting for every payload section (request, response, metadata), remembered across requests and reloads.
+const PAYLOADS_OPEN_KEY = 'api-spy:payloads-open'
+
 function Payload ({ label, value }) {
-  const [open, setOpen] = useStoredFlag(`api-spy:open:${label}`)
+  const [open, setOpen] = useStoredFlag(PAYLOADS_OPEN_KEY)
   if (value === null || value === undefined) return null
   let text
   try { text = JSON.stringify(value, null, 2) } catch { text = String(value) }
   return (
     <details className="api-spy-detail__payload" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{label}{value && value.truncated ? ` (truncated, ${value.bytes} bytes)` : ''}</summary>
-      <pre>{text}</pre>
+      <div className="api-spy-detail__code">
+        <CopyButton text={text} title={`Copy ${label}`} className="api-spy-detail__copy" />
+        <pre>{text}</pre>
+      </div>
     </details>
   )
 }

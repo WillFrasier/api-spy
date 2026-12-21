@@ -1,20 +1,19 @@
-// CopyButton.jsx — small button that copies a request as JSON.
+// CopyButton.jsx — small button that copies a piece of text to the clipboard.
 import React from 'react'
 import { useCopy } from '../hooks/useCopy.js'
-import { serializeRequest } from '../lib/copyRequest.js'
 
 const LABELS = { idle: 'copy', copied: 'copied', failed: 'copy failed' }
 
-/** @param {{ request: object }} props */
-export function CopyButton ({ request }) {
+/** @param {{ text: string, title?: string, className?: string }} props */
+export function CopyButton ({ text, title = 'Copy to clipboard', className = '' }) {
   const { state, copy } = useCopy()
   return (
     <button
       type="button"
-      className="api-spy-button"
+      className={`api-spy-button ${className}`.trim()}
       data-state={state}
-      title="Copy this request as JSON"
-      onClick={() => copy(serializeRequest(request))}
+      title={title}
+      onClick={() => copy(text)}
     >
       {LABELS[state]}
     </button>

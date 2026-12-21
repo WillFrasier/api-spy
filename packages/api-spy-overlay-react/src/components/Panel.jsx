@@ -5,6 +5,7 @@ import React, { useState } from 'react'
 import { GanttChart } from './GanttChart.jsx'
 import { QueryDetail } from './QueryDetail.jsx'
 import { CopyButton } from './CopyButton.jsx'
+import { serializeRequest } from '../lib/copyRequest.js'
 import { shortRequestLabel } from '../lib/requestLabel.js'
 import { startedAtMs, formatClock } from '../lib/requestTime.js'
 import { kindSummary, KIND_LABELS } from '../lib/callKind.js'
@@ -98,7 +99,7 @@ export function Panel ({ requests, connected = true, onClose, onClear }) {
               <div className="api-spy-panel__detail-header">
                 <div className="api-spy-panel__detail-title">
                   <span className="api-spy-panel__detail-label">{selected.label || selected.id}</span>
-                  <CopyButton request={selected} />
+                  <CopyButton text={serializeRequest(selected)} title="Copy this request as JSON" />
                 </div>
                 {selected.label && <span className="api-spy-panel__detail-id">{selected.id}</span>}
                 <span className="api-spy-status" data-status={selected.status}>{selected.status}</span>
