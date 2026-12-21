@@ -1,8 +1,10 @@
 /* api-spy-overlay-react styles
    Scoped via .api-spy-root — no global selectors.
-   Dark, high-contrast theme. No external font dependency.
+   Dark (default) and light themes. No external font dependency.
 
-   Every colour is a token (--spy-*) declared once on .api-spy-root.
+   Every colour is a token (--spy-*). The dark set is declared on .api-spy-root; the light set
+   re-declares every one of them under [data-theme="light"] (tests/unit/styles.test.js checks
+   none is missed). The component resolves `theme="auto"` to dark or light before rendering.
    Two data attributes carry meaning, and each is styled in exactly one place:
      data-kind   (llm, database, api, ...)   -> --kind    (list dots, Gantt bars)
      data-status (ok, error, running, ...)   -> --status  (pills, text, bar rings)
@@ -37,8 +39,62 @@
   --spy-kind-cache: #2dd4bf;
   --spy-kind-search: #a3e635;
   --spy-kind-other: #6b7280;
-  --llm-text: color-mix(in srgb, var(--spy-kind-llm) 60%, white);
+  --spy-contrast: white; /* mixed into a colour to make it more legible on this theme */
+  --spy-on-kind: #fff; /* text on a coloured Gantt bar */
+  --spy-grid: rgba(255, 255, 255, 0.04);
+  --spy-color-scheme: dark; /* native controls: scrollbars, form fields */
+  /* elevation: a hairline ring, then soft shadows from tight to wide */
+  --spy-shadow-panel:
+    0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 8px 16px rgba(0, 0, 0, 0.3),
+    0 24px 48px -8px rgba(0, 0, 0, 0.55),
+    0 48px 96px -16px rgba(0, 0, 0, 0.5);
+  --spy-shadow-gliph: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.35);
+  --spy-shadow-gliph-hover: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 24px rgba(0, 0, 0, 0.5);
+  --llm-text: color-mix(in srgb, var(--spy-kind-llm) 60%, var(--spy-contrast));
+}
 
+.api-spy-root[data-theme="light"] {
+  --spy-bg: #ffffff;
+  --spy-bg-sunken: #f8fafc;
+  --spy-bg-raised: #f1f5f9;
+  --spy-bg-selected: #e2e8f0;
+  --spy-bg-code: #f1f5f9;
+  --spy-border: #e2e8f0;
+  --spy-border-strong: #cbd5e1;
+  --spy-text: #1e293b;
+  --spy-text-strong: #0f172a;
+  --spy-text-muted: #64748b;
+  --spy-text-faint: #94a3b8;
+  --spy-accent: #2563eb;
+  --spy-accent-soft: #1d4ed8;
+  --spy-status-ok: #059669;
+  --spy-status-error: #dc2626;
+  --spy-status-warn: #b45309;
+  --spy-status-lost: #64748b;
+  --spy-kind-llm: #7c3aed;
+  --spy-kind-database: #0284c7;
+  --spy-kind-api: #db2777;
+  --spy-kind-browser: #ea580c;
+  --spy-kind-cache: #0d9488;
+  --spy-kind-search: #4d7c0f;
+  --spy-kind-other: #64748b;
+  --spy-contrast: black;
+  --spy-on-kind: #fff;
+  --spy-grid: rgba(15, 23, 42, 0.06);
+  --spy-color-scheme: light;
+  --spy-shadow-panel:
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 8px 16px rgba(15, 23, 42, 0.06),
+    0 24px 48px -8px rgba(15, 23, 42, 0.14),
+    0 48px 96px -16px rgba(15, 23, 42, 0.16);
+  --spy-shadow-gliph: 0 1px 2px rgba(15, 23, 42, 0.08), 0 6px 16px rgba(15, 23, 42, 0.12);
+  --spy-shadow-gliph-hover: 0 2px 4px rgba(15, 23, 42, 0.1), 0 12px 24px rgba(15, 23, 42, 0.18);
+}
+
+.api-spy-root {
   position: fixed;
   z-index: 2147483647; /* max — overlay must sit above all app content */
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -96,10 +152,10 @@
   border-radius: 999px;
   color: var(--spy-text);
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+  box-shadow: var(--spy-shadow-gliph);
   transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
-.api-spy-gliph:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(0,0,0,0.5); }
+.api-spy-gliph:hover { transform: translateY(-1px); box-shadow: var(--spy-shadow-gliph-hover); }
 .api-spy-gliph--offline { --pulse: var(--spy-status-lost); }
 .api-spy-gliph--offline .api-spy-gliph__dot { animation: none; }
 .api-spy-gliph--has-errors {
@@ -128,7 +184,7 @@
 .api-spy-gliph__count { background: var(--spy-bg-selected); color: var(--spy-text-strong); }
 .api-spy-gliph__error-count {
   background: color-mix(in srgb, var(--spy-status-error) 20%, transparent);
-  color: color-mix(in srgb, var(--spy-status-error) 70%, white);
+  color: color-mix(in srgb, var(--spy-status-error) 70%, var(--spy-contrast));
 }
 .api-spy-gliph__label { color: var(--spy-text-muted); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
 
@@ -139,11 +195,11 @@
   background: var(--spy-bg);
   border: 1px solid var(--spy-border);
   border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  box-shadow: var(--spy-shadow-panel);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  color-scheme: dark;
+  color-scheme: var(--spy-color-scheme);
 }
 /* Scrollbars match the panel: thin, muted thumb on the panel background. */
 .api-spy-panel * { scrollbar-width: thin; scrollbar-color: var(--spy-border-strong) transparent; }
@@ -166,12 +222,14 @@
   font-size: 18px; cursor: pointer; padding: 0 6px;
 }
 .api-spy-panel__close:hover { color: var(--spy-text-strong); }
-.api-spy-panel__clear {
+.api-spy-button {
   background: transparent; border: 1px solid var(--spy-border-strong); border-radius: 4px;
   color: var(--spy-text-muted); font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer;
 }
-.api-spy-panel__clear:hover:not(:disabled) { color: var(--spy-text-strong); border-color: var(--spy-text-faint); }
-.api-spy-panel__clear:disabled { opacity: 0.4; cursor: default; }
+.api-spy-button:hover:not(:disabled) { color: var(--spy-text-strong); border-color: var(--spy-text-faint); }
+.api-spy-button:disabled { opacity: 0.4; cursor: default; }
+.api-spy-button[data-state="copied"] { color: var(--spy-status-ok); border-color: var(--spy-status-ok); }
+.api-spy-button[data-state="failed"] { color: var(--spy-status-error); border-color: var(--spy-status-error); }
 
 /* Invisible resize zones on every edge and corner. */
 .api-spy-panel__edge { position: absolute; touch-action: none; }
@@ -246,9 +304,9 @@
   padding-bottom: 10px;
   border-bottom: 1px solid var(--spy-border);
 }
-.api-spy-panel__detail-label { flex-basis: 100%; color: var(--spy-text-strong); font-weight: 600; word-break: break-all; }
-.api-spy-panel__detail-id { color: var(--spy-accent-soft); font-weight: 600; font-size: 13px; }
-.api-spy-panel__detail-label + .api-spy-panel__detail-id { flex-basis: 100%; font-size: 10px; color: var(--spy-text-faint); font-weight: 400; }
+.api-spy-panel__detail-title { flex-basis: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.api-spy-panel__detail-label { color: var(--spy-text-strong); font-weight: 600; word-break: break-all; }
+.api-spy-panel__detail-id { flex-basis: 100%; font-size: 10px; color: var(--spy-text-faint); }
 .api-spy-panel__detail-duration { color: var(--spy-text-muted); }
 .api-spy-panel__detail-llm { color: var(--llm-text); font-size: 11px; margin-left: auto; }
 
@@ -258,7 +316,7 @@
 .api-spy-gantt--empty { color: var(--spy-text-faint); font-style: italic; }
 .api-spy-gantt__timeline {
   position: relative;
-  background: linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px) 0 0 / 10% 100%;
+  background: linear-gradient(to right, var(--spy-grid) 1px, transparent 1px) 0 0 / 10% 100%;
   border: 1px solid var(--spy-border);
   border-radius: 6px;
   background-color: var(--spy-bg-sunken);
@@ -272,7 +330,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 6px;
-  color: #fff;
+  color: var(--spy-on-kind);
   font-size: 11px;
   overflow: hidden;
   white-space: nowrap;
@@ -296,7 +354,7 @@
 .api-spy-gantt__bar:focus-visible { outline: 2px solid var(--spy-accent-soft); outline-offset: 1px; }
 .api-spy-gantt__label { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .api-spy-gantt__bar-right { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.api-spy-gantt__bar-summary { color: rgba(255, 255, 255, 0.85); font-size: 10px; }
+.api-spy-gantt__bar-summary { color: color-mix(in srgb, var(--spy-on-kind) 85%, transparent); font-size: 10px; }
 .api-spy-gantt__duration { opacity: 0.85; }
 
 /* A bar too narrow for its name: the name sits outside it (right, or left near the right edge), so it never clips. */

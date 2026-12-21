@@ -19,7 +19,17 @@ for (const status of STATUSES) {
   })
 }
 
-test('styles: colours are tokens — hex literals only in the token block', () => {
-  const afterTokens = css.slice(css.indexOf('position: fixed;'))
-  assert.deepEqual(afterTokens.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [], ['#fff'], 'only the white bar text may stay literal')
+test('styles: colours are tokens — no colour literals outside the theme blocks', () => {
+  const afterTokens = css.slice(css.indexOf('.api-spy-root {\n  position: fixed;'))
+  assert.deepEqual(afterTokens.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [], [])
+  assert.deepEqual(afterTokens.match(/rgba?\(/g) ?? [], ['rgba('], 'only the Gantt bar bevel may stay literal')
+})
+
+const tokensIn = (block) => new Set(block.match(/--spy-[a-z-]+(?=:)/g))
+const darkBlock = css.slice(css.indexOf('.api-spy-root {'), css.indexOf('.api-spy-root[data-theme="light"]'))
+const lightBlock = css.slice(css.indexOf('.api-spy-root[data-theme="light"]'), css.indexOf('.api-spy-root {\n  position: fixed;'))
+
+test('styles: the light theme re-declares every token the dark theme declares', () => {
+  const missing = [...tokensIn(darkBlock)].filter(t => !tokensIn(lightBlock).has(t))
+  assert.deepEqual(missing, [])
 })

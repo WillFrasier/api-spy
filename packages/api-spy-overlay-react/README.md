@@ -23,5 +23,6 @@ Props, the polling transport, statuses and connection-loss behaviour are documen
 | `path` | `/api/v1/apiSpyControl` | WebSocket path. |
 | `pollUrl` | none | Poll a JSON endpoint instead of using a WebSocket. |
 | `pollIntervalMs` | `1000` | Polling interval. |
+| `theme` | `"dark"` | `"dark"`, `"light"`, or `"auto"` (follows the OS). |
 
 Also exported: `computeGanttLayout`.

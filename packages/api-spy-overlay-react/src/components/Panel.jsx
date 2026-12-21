@@ -4,6 +4,7 @@
 import React, { useState } from 'react'
 import { GanttChart } from './GanttChart.jsx'
 import { QueryDetail } from './QueryDetail.jsx'
+import { CopyButton } from './CopyButton.jsx'
 import { shortRequestLabel } from '../lib/requestLabel.js'
 import { startedAtMs, formatClock } from '../lib/requestTime.js'
 import { kindSummary, KIND_LABELS } from '../lib/callKind.js'
@@ -46,7 +47,7 @@ export function Panel ({ requests, connected = true, onClose, onClear }) {
       >
         <span className="api-spy-panel__title">api-spy — live requests</span>
         <span className="api-spy-panel__actions">
-          {onClear && <button className="api-spy-panel__clear" onClick={onClear} disabled={requests.length === 0}>clear</button>}
+          {onClear && <button className="api-spy-button" onClick={onClear} disabled={requests.length === 0}>clear</button>}
           <button className="api-spy-panel__close" onClick={onClose} aria-label="close">×</button>
         </span>
       </div>
@@ -92,8 +93,11 @@ export function Panel ({ requests, connected = true, onClose, onClear }) {
           {selected ? (
             <>
               <div className="api-spy-panel__detail-header">
-                {selected.label && <span className="api-spy-panel__detail-label">{selected.label}</span>}
-                <span className="api-spy-panel__detail-id">{selected.id}</span>
+                <div className="api-spy-panel__detail-title">
+                  <span className="api-spy-panel__detail-label">{selected.label || selected.id}</span>
+                  <CopyButton request={selected} />
+                </div>
+                {selected.label && <span className="api-spy-panel__detail-id">{selected.id}</span>}
                 <span className="api-spy-status" data-status={selected.status}>{selected.status}</span>
                 {selected.durationInMilliseconds != null && <span className="api-spy-panel__detail-duration">{selected.durationInMilliseconds}ms total</span>}
                 {totals && totals.calls > 0 && (

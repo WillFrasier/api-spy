@@ -118,7 +118,7 @@ function DemoApp () {
         </div>
         <pre>{out}</pre>
       </main>
-      <ApiSpyOverlay position="bottom-right" />
+      <ApiSpyOverlay position="bottom-right" theme={new URLSearchParams(window.location.search).get('theme') ?? undefined} />
     </>
   )
 }
