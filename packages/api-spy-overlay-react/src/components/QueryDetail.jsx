@@ -3,7 +3,7 @@
 //
 // Shows timing and error for every query; for LLM calls also provider,
 // model, token breakdown, cost and the request / response payloads.
-import React from 'react'
+import React, { useMemo } from 'react'
 import { llmView, formatTokens, formatUsd } from '../lib/llmSummary.js'
 import { useStoredFlag } from '../hooks/useStoredFlag.js'
 import { CopyButton } from './CopyButton.jsx'
@@ -27,16 +27,20 @@ function Row ({ label, children }) {
 // One open/closed setting for every payload section (request, response, metadata), remembered across requests and reloads.
 const PAYLOADS_OPEN_KEY = 'api-spy:payloads-open'
 
+function stringify (value) {
+  try { return JSON.stringify(value, null, 2) } catch { return String(value) }
+}
+
 function Payload ({ label, value }) {
   const [open, setOpen] = useStoredFlag(PAYLOADS_OPEN_KEY)
+  // Only an open section needs its text; a closed one costs nothing per render.
+  const text = useMemo(() => (open ? stringify(value) : ''), [open, value])
   if (value === null || value === undefined) return null
-  let text
-  try { text = JSON.stringify(value, null, 2) } catch { text = String(value) }
   return (
     <details className="api-spy-detail__payload" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{label}{value && value.truncated ? ` (truncated, ${value.bytes} bytes)` : ''}</summary>
       <div className="api-spy-detail__code">
-        <CopyButton text={text} title={`Copy ${label}`} className="api-spy-detail__copy" />
+        <CopyButton getText={() => text} title={`Copy ${label}`} className="api-spy-detail__copy" />
         <pre>{text}</pre>
       </div>
     </details>

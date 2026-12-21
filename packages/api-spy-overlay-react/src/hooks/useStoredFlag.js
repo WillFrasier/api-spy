@@ -1,16 +1,17 @@
 // useStoredFlag.js — a boolean that survives reloads, kept in localStorage and shared by every
-// component using the same key, so flipping it in one place updates all of them at once.
+// component using the same key (and every tab), so flipping it in one place updates all of them.
 import { useSyncExternalStore, useCallback } from 'react'
+import { createFlagStore } from '../lib/storedFlag.js'
 
-const listeners = new Set()
-const notify = () => listeners.forEach(l => l())
-const subscribe = (listener) => {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
+const store = createFlagStore(() => window.localStorage)
 
-function read (key) {
-  try { return window.localStorage.getItem(key) === '1' } catch { return false } // storage blocked
+function subscribe (listener) {
+  const off = store.subscribe(listener)
+  window.addEventListener('storage', listener) // another tab changed it
+  return () => {
+    off()
+    window.removeEventListener('storage', listener)
+  }
 }
 
 /**
@@ -18,10 +19,7 @@ function read (key) {
  * @returns {[boolean, (value: boolean) => void]}
  */
 export function useStoredFlag (key) {
-  const flag = useSyncExternalStore(subscribe, () => read(key), () => false)
-  const set = useCallback((value) => {
-    try { window.localStorage.setItem(key, value ? '1' : '0') } catch { /* storage blocked */ }
-    notify()
-  }, [key])
+  const flag = useSyncExternalStore(subscribe, () => store.read(key), () => false)
+  const set = useCallback((value) => store.write(key, value), [key])
   return [flag, set]
 }

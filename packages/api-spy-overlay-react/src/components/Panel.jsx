@@ -92,14 +92,14 @@ export function Panel ({ requests, connected = true, onClose, onClear }) {
             )
           })}
         </div>
-        <div className="api-spy-panel__splitter" role="separator" aria-orientation="vertical" title="drag to resize the list" {...list.splitter} />
+        <div className="api-spy-panel__splitter" role="separator" aria-orientation="vertical" aria-label="request list width" title="drag to resize the list" {...list.splitter} />
         <div className="api-spy-panel__detail">
           {selected ? (
             <>
               <div className="api-spy-panel__detail-header">
                 <div className="api-spy-panel__detail-title">
                   <span className="api-spy-panel__detail-label">{selected.label || selected.id}</span>
-                  <CopyButton text={serializeRequest(selected)} title="Copy this request as JSON" />
+                  <CopyButton getText={() => serializeRequest(selected)} title="Copy this request as JSON" />
                 </div>
                 {selected.label && <span className="api-spy-panel__detail-id">{selected.id}</span>}
                 <span className="api-spy-status" data-status={selected.status}>{selected.status}</span>

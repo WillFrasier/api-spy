@@ -5,15 +5,14 @@
 // The server sends a `snapshot` of finished requests on every (re)connection, then live
 // messages and a `heartbeat`. The browser reconnects by itself after a dropped connection;
 // this hook marks in-flight work `lost` meanwhile (lib/connectionLoss.js) and restarts the
-// stream when STALE_AFTER_MS pass without hearing anything (a half-open connection raises no
-// error). If the server refuses the stream outright (401, 403, 404, wrong content type) the
-// browser gives up: `unavailable` turns true so the overlay can fall back to polling.
+// stream when it has been silent too long (a half-open connection raises no error). If the
+// server refuses the stream (a 5xx during a deploy, 401, 403, 404, wrong content type) the
+// browser gives up: `unavailable` turns true so the overlay can fall back to polling, and the
+// stream is tried again every RETRY_AFTER_MS until it opens.
 import { useEffect, useReducer, useState } from 'react'
 import { sortNewestFirst } from '../lib/requestTime.js'
 import { reducer, initialState, MESSAGE_TYPES } from '../lib/requestsReducer.js'
-
-const STALE_AFTER_MS = 25000
-const STALE_CHECK_MS = 5000
+import { isStale, STALE_CHECK_MS, RETRY_AFTER_MS } from '../lib/streamHealth.js'
 
 /**
  * @param {{ url?: string, maxRequests?: number }} [opts]
@@ -29,15 +28,18 @@ export function useApiSpyStream (opts = {}) {
     if (!url) return undefined
     setUnavailable(false)
     let source = null
+    let retry = null
     let lastHeardAt = Date.now()
     const lost = () => dispatch({ type: 'connection', payload: { connected: false, at: Date.now() } })
 
     function connect () {
+      clearTimeout(retry)
       const current = new EventSource(url)
       source = current
       lastHeardAt = Date.now()
       current.onopen = () => {
         lastHeardAt = Date.now()
+        setUnavailable(false)
         dispatch({ type: 'connection', payload: { connected: true } })
       }
       current.onmessage = (event) => {
@@ -48,13 +50,17 @@ export function useApiSpyStream (opts = {}) {
       }
       current.onerror = () => {
         lost()
-        if (current.readyState === EventSource.CLOSED) setUnavailable(true)
+        if (current.readyState === EventSource.CLOSED) {
+          setUnavailable(true)
+          retry = setTimeout(connect, RETRY_AFTER_MS)
+        }
       }
     }
 
     connect()
     const watchdog = setInterval(() => {
-      if (Date.now() - lastHeardAt <= STALE_AFTER_MS) return
+      if (source.readyState === EventSource.CLOSED) return // refused; the retry timer owns it
+      if (!isStale(Date.now(), lastHeardAt)) return
       source.close()
       lost()
       connect()
@@ -62,6 +68,7 @@ export function useApiSpyStream (opts = {}) {
 
     return () => {
       clearInterval(watchdog)
+      clearTimeout(retry)
       source.close()
     }
   }, [url])
