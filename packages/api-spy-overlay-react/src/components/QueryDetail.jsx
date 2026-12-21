@@ -5,6 +5,7 @@
 // model, token breakdown, cost and the request / response payloads.
 import React from 'react'
 import { llmView, formatTokens, formatUsd } from '../lib/llmSummary.js'
+import { useStoredFlag } from '../hooks/useStoredFlag.js'
 
 function formatTime (iso) {
   if (!iso) return '–'
@@ -22,12 +23,14 @@ function Row ({ label, children }) {
   )
 }
 
+// Open or closed is remembered per section ("request", "response", "metadata").
 function Payload ({ label, value }) {
+  const [open, setOpen] = useStoredFlag(`api-spy:open:${label}`)
   if (value === null || value === undefined) return null
   let text
   try { text = JSON.stringify(value, null, 2) } catch { text = String(value) }
   return (
-    <details className="api-spy-detail__payload">
+    <details className="api-spy-detail__payload" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{label}{value && value.truncated ? ` (truncated, ${value.bytes} bytes)` : ''}</summary>
       <pre>{text}</pre>
     </details>
