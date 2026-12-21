@@ -5,7 +5,7 @@ _Goal_: Understand and visualize the calls your API makes so that you can diagno
 - An Express middleware + `track()` helper that allows you to instrument any call your server makes to external services. Database calls, HTTP calls, LLM calls, etc.
 - A React component (`<ApiSpyOverlay />`) that floats in the corner of the page and shows the call graph as it fills in.
 
-![api-spy overlay](./api-spy.png)
+![api-spy overlay: a request waterfall across browser, database and LLM calls](./api-spy.png)
 
 ## Install
 
