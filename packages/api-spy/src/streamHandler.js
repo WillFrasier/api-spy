@@ -21,6 +21,9 @@
 import { installBroadcastHooks, subscribe } from './broadcast.js'
 
 const DEFAULT_HEARTBEAT_MS = 10000
+// A viewer that has this many unsent bytes queued is not keeping up and is dropped. Brief
+// backpressure (a large snapshot filling the socket buffer) is normal and is not a reason to drop.
+const MAX_BACKLOG_BYTES = 4 * 1024 * 1024
 
 const HEADERS = {
   'Content-Type': 'text/event-stream; charset=utf-8',
@@ -32,7 +35,7 @@ const HEADERS = {
 
 /**
  * Start one viewer: send the snapshot, then every live event and a heartbeat, through `write`.
- * `write` takes a finished SSE chunk and throws once the connection is gone or cannot keep up.
+ * `write` takes a finished SSE chunk and throws once the connection is gone or its backlog is over MAX_BACKLOG_BYTES.
  * `end` closes the connection; the viewer detaches itself (and ends) when `write` throws.
  * The browser reconnects by itself and gets a fresh snapshot, so dropping a slow viewer loses nothing.
  * @param {(chunk: string) => void} write
@@ -79,11 +82,15 @@ export function createStreamHandler (opts) {
     let detach = () => {}
     const body = new ReadableStream({
       start (controller) {
-        detach = attach((chunk) => controller.enqueue(encoder.encode(chunk)), () => controller.close(), config)
+        const write = (chunk) => {
+          controller.enqueue(encoder.encode(chunk))
+          if (controller.desiredSize <= 0) throw new Error('viewer cannot keep up') // queued bytes over the cap
+        }
+        detach = attach(write, () => controller.close(), config)
         request.signal?.addEventListener('abort', detach, { once: true })
       },
       cancel () { detach() }
-    })
+    }, new ByteLengthQueuingStrategy({ highWaterMark: MAX_BACKLOG_BYTES }))
     return new Response(body, { headers: HEADERS })
   }
 }
@@ -98,7 +105,10 @@ export function createNodeStreamHandler (opts) {
     res.writeHead(200, { ...HEADERS, Connection: 'keep-alive' })
     res.flushHeaders?.()
     const detach = attach(
-      (chunk) => { if (!res.write(chunk)) throw new Error('viewer cannot keep up') }, // buffer full: drop it
+      (chunk) => {
+        res.write(chunk) // false only means the buffer is above its soft limit; it still drains
+        if (res.writableLength > MAX_BACKLOG_BYTES) throw new Error('viewer cannot keep up')
+      },
       () => res.end(),
       config
     )
