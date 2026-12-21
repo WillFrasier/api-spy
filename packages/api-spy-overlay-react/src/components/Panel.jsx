@@ -10,6 +10,7 @@ import { startedAtMs, formatClock } from '../lib/requestTime.js'
 import { kindSummary, KIND_LABELS } from '../lib/callKind.js'
 import { EDGES } from '../lib/panelGeometry.js'
 import { usePanelGeometry } from '../hooks/usePanelGeometry.js'
+import { useListWidth } from '../hooks/useListWidth.js'
 import { llmTotals, formatTokens, formatUsd } from '../lib/llmSummary.js'
 
 /**
@@ -17,6 +18,7 @@ import { llmTotals, formatTokens, formatUsd } from '../lib/llmSummary.js'
  */
 export function Panel ({ requests, connected = true, onClose, onClear }) {
   const { geo, begin, move, end } = usePanelGeometry()
+  const list = useListWidth(geo.w)
   const [selectedId, setSelectedId] = useState(requests[0]?.id ?? null)
   const [selectedQueryId, setSelectedQueryId] = useState(null)
   const selected = requests.find(r => r.id === selectedId) || requests[0]
@@ -52,7 +54,7 @@ export function Panel ({ requests, connected = true, onClose, onClear }) {
         </span>
       </div>
       {!connected && <div className="api-spy-panel__offline" role="status">connection lost — showing the last known state, retrying…</div>}
-      <div className="api-spy-panel__body">
+      <div className="api-spy-panel__body" style={{ '--spy-list-width': `${list.width}px` }}>
         <div className="api-spy-panel__list">
           {requests.length === 0 && <div className="api-spy-panel__empty">no requests captured yet</div>}
           {requests.map((r, index) => {
@@ -89,6 +91,7 @@ export function Panel ({ requests, connected = true, onClose, onClear }) {
             )
           })}
         </div>
+        <div className="api-spy-panel__splitter" role="separator" aria-orientation="vertical" title="drag to resize the list" {...list.splitter} />
         <div className="api-spy-panel__detail">
           {selected ? (
             <>

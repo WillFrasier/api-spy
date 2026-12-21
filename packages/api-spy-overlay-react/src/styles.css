@@ -252,7 +252,19 @@
   color: var(--spy-status-warn);
   font-size: 11px;
 }
-.api-spy-panel__body { display: grid; grid-template-columns: minmax(150px, 210px) 1fr; flex: 1; min-height: 0; }
+.api-spy-panel__body { position: relative; display: grid; grid-template-columns: var(--spy-list-width) 1fr; flex: 1; min-height: 0; }
+/* Straddles the list's right border; a wider hit area than the 1px line. */
+.api-spy-panel__splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--spy-list-width) - 3px);
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+}
+.api-spy-panel__splitter:hover { background: color-mix(in srgb, var(--spy-accent) 35%, transparent); }
 .api-spy-panel__empty { padding: 16px; color: var(--spy-text-faint); font-style: italic; }
 .api-spy-panel__hint { color: var(--spy-text-faint); font-size: 11px; font-style: italic; margin-top: 8px; }
 
