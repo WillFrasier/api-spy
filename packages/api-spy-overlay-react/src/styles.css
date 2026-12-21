@@ -265,7 +265,7 @@
   touch-action: none;
   z-index: 1;
 }
-.api-spy-panel__splitter:hover { background: color-mix(in srgb, var(--spy-accent) 35%, transparent); }
+.api-spy-panel__splitter:hover, .api-spy-panel__splitter:focus-visible { background: color-mix(in srgb, var(--spy-accent) 35%, transparent); outline: none; }
 .api-spy-panel__empty { padding: 16px; color: var(--spy-text-faint); font-style: italic; }
 .api-spy-panel__hint { color: var(--spy-text-faint); font-size: 11px; font-style: italic; margin-top: 8px; }
 
