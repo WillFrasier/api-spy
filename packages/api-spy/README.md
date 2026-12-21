@@ -78,6 +78,8 @@ and may change between minor versions.
 | `expressMiddleware()` | Express middleware: opens a request context, sets `X-ApiSpy-RequestId` on the response, waits for `'finish'` or `'close'`, then saves the assembled record. Handler errors propagate to `next(err)` unchanged. |
 | `createInMemoryStore({ capacity? })` | Build a new LRU-capped in-memory store. Default capacity `1000`. Each call returns a fresh store. Has `save`, `get`, `list(limit?)` (newest first), `size` and `dispose`. |
 | `wsHandler({ path? })(server)` | Attach the live WebSocket endpoint to an `http.Server`. Needs the `ws` package. |
+| `streamHandler()` | Live feed over Server-Sent Events, as a `(Request) => Response` function (Next.js, Hono, Bun). No extra package. |
+| `nodeStreamHandler()` | The same feed as a Node `(req, res)` handler (Express, `http`). Mount it before `expressMiddleware()`. |
 | `init({ store?, llm? })` | Swap the global store and/or set LLM options (`{ capturePayloads, maxPayloadBytes, pricing }`). Call once at boot. Idempotent. |
 | `wrapLLM(client, { provider? })` | Patch an Anthropic or OpenAI-compatible SDK client so every `messages.create` / `chat.completions.create` call is recorded as an LLM query. Returns the same client. |
 | `trackLLM(name, fn, { provider, model, request? })` | Like `track()`, for LLM calls you make without an SDK client. Reads usage, model and finish reason from the Anthropic- or OpenAI-shaped result. |

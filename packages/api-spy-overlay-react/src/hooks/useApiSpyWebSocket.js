@@ -3,18 +3,14 @@
 //
 // Spec: specs/003-overlay/spec.md §FR-009..FR-010, US5.
 //
-// State model:
-//   - requests: Map<requestId, { id, status, queries[], startTime } (the SDK's request record shape)>
-//   - connected: false from the moment the connection is lost until it is re-established
-// Incoming WS messages dispatch updates; UI re-renders on state change.
+// Incoming messages are applied by lib/requestsReducer.js.
 //
 // Liveness: the server answers `ping` with `pong`. The overlay pings every PING_INTERVAL_MS and
 // treats STALE_AFTER_MS of silence as a dead connection (a half-open socket never fires `close`).
 // When the connection goes down, in-flight work is marked `lost` (lib/connectionLoss.js).
 import { useEffect, useReducer } from 'react'
 import { sortNewestFirst } from '../lib/requestTime.js'
-import { PENDING } from '../lib/status.js'
-import { markLost } from '../lib/connectionLoss.js'
+import { reducer, initialState, MESSAGE_TYPES } from '../lib/requestsReducer.js'
 
 const DEFAULT_PATH = '/api/v1/apiSpyControl'
 const PING_INTERVAL_MS = 10000
@@ -29,7 +25,7 @@ export function useApiSpyWebSocket (opts = {}) {
   const path = opts.path || DEFAULT_PATH
   const maxRequests = opts.maxRequests || 50
   const disabled = !!opts.disabled
-  const [state, dispatch] = useReducer(reducer, { requests: new Map(), order: [], connected: true })
+  const [state, dispatch] = useReducer(reducer, undefined, initialState)
 
   useEffect(() => {
     if (disabled) return undefined
@@ -88,64 +84,4 @@ export function useApiSpyWebSocket (opts = {}) {
     connected: state.connected,
     dispatch
   }
-}
-
-// Server messages that map one-to-one onto reducer actions; `pong` only proves liveness.
-const MESSAGE_TYPES = new Set(['request-start', 'query-start', 'query', 'request-complete'])
-
-function upsertRequest (requests, requestId, startTime) {
-  return requests.get(requestId) || { id: requestId, status: PENDING, queries: [], startTime: startTime ?? new Date().toISOString() }
-}
-
-// A query-start and its later finished `query` carry the same query id: the finished
-// one replaces the running one in place; an unseen id is appended.
-function withQuery (queries, query) {
-  const i = queries.findIndex(q => q.id === query.id)
-  if (i === -1) return [...queries, query]
-  const next = queries.slice()
-  next[i] = query
-  return next
-}
-
-export function reducer (state, action) {
-  if (action.type === 'connection') {
-    const { connected, at } = action.payload
-    if (connected) return { ...state, connected: true }
-    const requests = new Map()
-    for (const [id, r] of state.requests) requests.set(id, markLost(r, at))
-    return { ...state, requests, connected: false }
-  }
-  if (action.type === 'request-start') {
-    const { requestId, startTime } = action.payload
-    if (!requestId || state.requests.has(requestId)) return state
-    const requests = new Map(state.requests)
-    requests.set(requestId, upsertRequest(requests, requestId, startTime))
-    return { ...state, requests }
-  }
-  if (action.type === 'query-start') {
-    const { requestId, requestStartTime, query } = action.payload
-    if (!requestId || !query) return state
-    const requests = new Map(state.requests)
-    const existing = upsertRequest(requests, requestId, requestStartTime)
-    requests.set(requestId, { ...existing, queries: withQuery(existing.queries, query) })
-    return { ...state, requests }
-  }
-  if (action.type === 'query') {
-    const { requestId, query } = action.payload
-    if (!requestId) return state
-    const requests = new Map(state.requests)
-    const existing = upsertRequest(requests, requestId)
-    requests.set(requestId, { ...existing, queries: withQuery(existing.queries, query) })
-    const order = state.order.includes(requestId) ? state.order : [...state.order, requestId]
-    return { ...state, requests, order }
-  }
-  if (action.type === 'request-complete') {
-    const { requestId, status, durationInMilliseconds } = action.payload
-    const requests = new Map(state.requests)
-    const existing = requests.get(requestId)
-    if (!existing) return state
-    requests.set(requestId, { ...existing, status, durationInMilliseconds })
-    return { ...state, requests }
-  }
-  return state
 }

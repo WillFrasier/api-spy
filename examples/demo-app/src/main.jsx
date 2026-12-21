@@ -7,6 +7,16 @@ import { ApiSpyOverlay } from 'api-spy-overlay-react'
 
 // Buttons are grouped by what they demonstrate, so the page is readable
 // at a glance as more scenarios get added.
+// Overlay settings, from the URL so each can be tried: ?theme=light|auto and
+// ?transport=ws|poll (the default is the event stream, with polling as its fallback).
+const query = new URLSearchParams(window.location.search)
+const TRANSPORTS = {
+  ws: {},
+  poll: { pollUrl: '/api/v1/apiSpyRequests' },
+  stream: { streamUrl: '/api/v1/apiSpyStream', pollUrl: '/api/v1/apiSpyRequests' }
+}
+const overlayProps = { theme: query.get('theme') ?? undefined, ...(TRANSPORTS[query.get('transport')] ?? TRANSPORTS.stream) }
+
 const SECTIONS = [
   {
     heading: 'Basic shapes',
@@ -118,7 +128,7 @@ function DemoApp () {
         </div>
         <pre>{out}</pre>
       </main>
-      <ApiSpyOverlay position="bottom-right" theme={new URLSearchParams(window.location.search).get('theme') ?? undefined} />
+      <ApiSpyOverlay position="bottom-right" {...overlayProps} />
     </>
   )
 }

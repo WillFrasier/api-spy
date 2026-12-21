@@ -15,7 +15,8 @@ Versions follow semver. `api-spy` and `api-spy-overlay-react` are released toget
 ### Added
 
 - `createInMemoryStore().list(limit?)`, newest first, to serve the overlay's polling transport.
-- Overlay: `pollUrl` and `pollIntervalMs` props (HTTP polling for hosts without WebSocket).
+- SDK: `streamHandler()` and `nodeStreamHandler()`, a Server-Sent Events feed with live calls, for hosts that cannot take a WebSocket. Overlay `streamUrl` prop; it falls back to `pollUrl` when the server refuses the stream.
+- Overlay: `pollUrl` and `pollIntervalMs` props (HTTP polling for hosts without WebSocket). Polling pauses while the tab is hidden and slows down while nothing changes.
 - Overlay: draggable, edge-resizable, themed panel; position and size persist. Clear button, latest-request marker and timestamps, per-kind call dots, request method and route labels.
 - Overlay: live in-flight calls, and a `lost` state with a "connection lost" banner when the connection drops. A ping every 10 s detects half-open connections. A call running over 60 s is drawn as stalled, never failed.
 - Overlay: `theme` prop (`dark`, `light`, `auto`), and a layered, softer panel shadow.

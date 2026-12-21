@@ -21,6 +21,10 @@ export function createApp () {
   apiSpy.init({ llm: { pricing: DEMO_PRICING } })
   const app = express()
   app.use(express.json())
+  // The overlay's live feed (Server-Sent Events) and its polling fallback. Mounted before
+  // the middleware so that watching the stream is not itself recorded as a request.
+  app.get('/api/v1/apiSpyStream', apiSpy.nodeStreamHandler())
+  app.get('/api/v1/apiSpyRequests', (req, res) => res.json({ requests: apiSpy._store().list() }))
   // The SDK middleware MUST be mounted before any route that calls
   // apiSpy.track(). Body parsers are safe to run first.
   app.use(apiSpy.expressMiddleware())

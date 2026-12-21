@@ -4,7 +4,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { bindContextAccessor } from './log.js'
-import { emitRequestStart } from './wsHandler.js'
+import { emitRequestStart } from './broadcast.js'
 
 const storage = new AsyncLocalStorage()
 bindContextAccessor(() => storage.getStore() || null)

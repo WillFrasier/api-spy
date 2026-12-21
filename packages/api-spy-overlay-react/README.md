@@ -21,7 +21,8 @@ Props, the polling transport, statuses and connection-loss behaviour are documen
 | `position` | `"bottom-right"` | Glyph corner. |
 | `maxRequests` | `50` | Requests kept. |
 | `path` | `/api/v1/apiSpyControl` | WebSocket path. |
-| `pollUrl` | none | Poll a JSON endpoint instead of using a WebSocket. |
+| `streamUrl` | none | Server-Sent Events endpoint (one connection, live calls included). |
+| `pollUrl` | none | Poll a JSON endpoint instead of using a WebSocket. Fallback when `streamUrl` is refused. |
 | `pollIntervalMs` | `1000` | Polling interval. |
 | `theme` | `"dark"` | `"dark"`, `"light"`, or `"auto"` (follows the OS). |
 

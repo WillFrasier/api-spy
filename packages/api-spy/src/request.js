@@ -6,7 +6,7 @@
 // the same for both.
 import { _store } from './index.js'
 import { finalizeQuery, toErrorRecord } from './queries.js'
-import { emitRequestComplete } from './wsHandler.js'
+import { emitRequestComplete } from './broadcast.js'
 import { log } from './log.js'
 
 /**
