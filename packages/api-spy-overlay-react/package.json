@@ -1,6 +1,6 @@
 {
   "name": "api-spy-overlay-react",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "In-page debug overlay for api-spy: a draggable panel with a live call timeline (Gantt chart), fed by WebSocket or HTTP polling.",
   "type": "module",
   "main": "./src/index.js",
