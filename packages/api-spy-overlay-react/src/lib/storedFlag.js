@@ -7,20 +7,27 @@
  */
 export function createFlagStore (getStorage) {
   const listeners = new Set()
-  const memory = new Map() // the value for this page view when storage is blocked or full
+  const memory = new Map() // what was last written, for keys whose write to storage failed
+  const unsaved = new Set() // keys whose last write failed: storage is out of date for them
 
   return {
     /** @returns {boolean} */
     read (key) {
+      if (unsaved.has(key)) return memory.get(key) ?? false
       try {
-        const raw = getStorage().getItem(key)
-        if (raw !== null) return raw === '1'
-      } catch { /* storage blocked */ }
-      return memory.get(key) ?? false
+        return getStorage().getItem(key) === '1' // working storage is the truth, even after it was cleared
+      } catch {
+        return memory.get(key) ?? false // storage blocked: the value held for this page view
+      }
     },
     write (key, value) {
       memory.set(key, value)
-      try { getStorage().setItem(key, value ? '1' : '0') } catch { /* storage blocked: memory still holds it */ }
+      try {
+        getStorage().setItem(key, value ? '1' : '0')
+        unsaved.delete(key)
+      } catch {
+        unsaved.add(key) // quota or blocked: keep the value for this page view
+      }
       listeners.forEach(listener => listener())
     },
     /** @returns {() => void} unsubscribe */
