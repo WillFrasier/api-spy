@@ -32,23 +32,31 @@ const HEADERS = {
 
 /**
  * Start one viewer: send the snapshot, then every live event and a heartbeat, through `write`.
- * `write` takes a finished SSE chunk and may throw once the connection is gone.
+ * `write` takes a finished SSE chunk and throws once the connection is gone or cannot keep up.
+ * `end` closes the connection; the viewer detaches itself (and ends) when `write` throws.
+ * The browser reconnects by itself and gets a fresh snapshot, so dropping a slow viewer loses nothing.
  * @param {(chunk: string) => void} write
+ * @param {() => void} end
  * @param {{ getStore: () => import('./store.js').Store, heartbeatMs: number }} opts
  * @returns {() => void} detach — stops the viewer; safe to call more than once
  */
-function attach (write, { getStore, heartbeatMs }) {
+function attach (write, end, { getStore, heartbeatMs }) {
+  let closed = false
   let unsubscribe = () => {}
   let beat = null
   const detach = () => {
+    if (closed) return
+    closed = true
     unsubscribe()
     clearInterval(beat)
+    try { end() } catch { /* already closed */ }
   }
   const send = (message) => {
     try { write(`data: ${message}\n\n`) } catch { detach() }
   }
 
   send(JSON.stringify({ type: 'snapshot', requests: getStore().list?.() ?? [] }))
+  if (closed) return detach // the viewer was gone before the first byte
   unsubscribe = subscribe(send)
   beat = setInterval(() => send('{"type":"heartbeat"}'), heartbeatMs)
   beat.unref?.()
@@ -71,7 +79,7 @@ export function createStreamHandler (opts) {
     let detach = () => {}
     const body = new ReadableStream({
       start (controller) {
-        detach = attach((chunk) => controller.enqueue(encoder.encode(chunk)), config)
+        detach = attach((chunk) => controller.enqueue(encoder.encode(chunk)), () => controller.close(), config)
         request.signal?.addEventListener('abort', detach, { once: true })
       },
       cancel () { detach() }
@@ -89,7 +97,12 @@ export function createNodeStreamHandler (opts) {
   return function handleNodeStream (req, res) {
     res.writeHead(200, { ...HEADERS, Connection: 'keep-alive' })
     res.flushHeaders?.()
-    const detach = attach((chunk) => res.write(chunk), config)
+    const detach = attach(
+      (chunk) => { if (!res.write(chunk)) throw new Error('viewer cannot keep up') }, // buffer full: drop it
+      () => res.end(),
+      config
+    )
     req.on('close', detach)
+    res.on('error', detach)
   }
 }

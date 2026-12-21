@@ -21,10 +21,15 @@ export function subscribe (send) {
   return () => { subscribers.delete(send) }
 }
 
+// Runs inside the host application's request path, so it must never throw into it: a payload
+// that cannot be serialised is dropped, and one failing subscriber does not starve the rest.
 function broadcast (payload) {
   if (subscribers.size === 0) return
-  const message = JSON.stringify(payload)
-  for (const send of subscribers) send(message)
+  let message
+  try { message = JSON.stringify(payload) } catch { return }
+  for (const send of subscribers) {
+    try { send(message) } catch { /* that viewer is gone or broken; the others still get the message */ }
+  }
 }
 
 /**
